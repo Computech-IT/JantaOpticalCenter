@@ -46,14 +46,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     const imgs = Array.isArray(product.images) ? product.images : [];
     const firstImg = imgs[0] ? `/images/products/${imgs[0]}` : "";
     let selectedLens = "frame_only";
+    let wished = false;
+    try {
+      const wArr = JSON.parse(localStorage.getItem("jantaWishlist") || "[]");
+      wished = Array.isArray(wArr) && wArr.map(Number).includes(Number(product.id));
+    } catch {}
 
     root.innerHTML = `
       <div class="pdp-gallery">
-        ${
-          firstImg
-            ? `<img id="pdpMainImg" class="pdp-main-img" src="${escapeHtml(firstImg)}" alt="${escapeHtml(product.name)}">`
-            : '<div class="no-img-placeholder" style="height:360px;display:flex;align-items:center;justify-content:center;">👓</div>'
-        }
+        <div class="pdp-main-wrap">
+          ${
+            firstImg
+              ? `<img id="pdpMainImg" class="pdp-main-img" src="${escapeHtml(firstImg)}" alt="${escapeHtml(product.name)}">`
+              : '<div class="no-img-placeholder" style="height:360px;display:flex;align-items:center;justify-content:center;">👓</div>'
+          }
+        </div>
         ${
           imgs.length > 1
             ? `<div class="pdp-thumbs">
@@ -78,7 +85,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         <p style="color:var(--text-muted);line-height:1.7;">${escapeHtml(product.description || "Precision-crafted optical frame designed for all-day comfort.")}</p>
         <div class="pdp-price" id="pdpPrice">₹${Number(product.price).toLocaleString("en-IN")}</div>
 
-        <h4 style="font-size:14px;text-transform:uppercase;letter-spacing:0.6px;">1. Choose Lens Package</h4>
+        <div class="pdp-fit-strip">
+          <div><span>Frame Size</span><strong>${escapeHtml(product.frame_size || "Medium")}</strong></div>
+          <div><span>Material</span><strong>${escapeHtml(product.frame_material || "Acetate")}</strong></div>
+          <div><span>Dimensions</span><strong>52-18-140 mm</strong></div>
+        </div>
+
+        <h4 style="font-size:13px;text-transform:uppercase;letter-spacing:0.6px;">1. Choose Lens Package</h4>
         <div class="pdp-lens-cards" id="pdpLensCards">
           ${Object.entries(LENS_PACKAGES)
             .map(
@@ -92,21 +105,48 @@ document.addEventListener("DOMContentLoaded", async () => {
             .join("")}
         </div>
 
-        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <button type="button" id="pdpAddToCart" class="btn btn-primary" style="flex:1;" ${product.stock <= 0 ? "disabled" : ""}>
             ${product.stock <= 0 ? "Out of Stock" : "Add to Cart"}
           </button>
-          <a href="/" class="btn btn-secondary">Back to Store</a>
+          <button type="button" id="pdpWishlistBtn" class="btn-wish-pdp ${wished ? "active" : ""}">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            <span>${wished ? "Saved" : "Wishlist"}</span>
+          </button>
+        </div>
+
+        <div class="pdp-trust-grid">
+          <div class="pdp-trust-item">🛡️ <span>1-Year Frame Warranty</span></div>
+          <div class="pdp-trust-item">🚚 <span>Free Shipping ₹999+</span></div>
+          <div class="pdp-trust-item">👓 <span>Prescription Ready</span></div>
+          <div class="pdp-trust-item">🔧 <span>Free Store Adjustments</span></div>
         </div>
 
         <table class="pdp-specs">
           <tr><td>SKU</td><td><strong>${escapeHtml(product.sku)}</strong></td></tr>
-          <tr><td>Frame Material</td><td>${escapeHtml(product.frame_material || "Acetate")}</td></tr>
-          <tr><td>Frame Size</td><td>${escapeHtml(product.frame_size || "Medium")}</td></tr>
           <tr><td>Availability</td><td>${product.stock > 0 ? `In Stock (${product.stock} units)` : "Out of Stock"}</td></tr>
         </table>
       </div>
     `;
+
+    document.getElementById("pdpWishlistBtn")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      let arr = [];
+      try { arr = JSON.parse(localStorage.getItem("jantaWishlist") || "[]").map(Number); } catch {}
+      const id = Number(product.id);
+      const isAdding = !arr.includes(id);
+      arr = isAdding ? [...arr, id] : arr.filter((x) => x !== id);
+      localStorage.setItem("jantaWishlist", JSON.stringify(arr));
+      btn.classList.toggle("active", isAdding);
+      btn.querySelector("span").textContent = isAdding ? "Saved" : "Wishlist";
+      showToast(isAdding ? "Saved to Wishlist" : "Removed from Wishlist");
+      try {
+        await fetch(`/api/customers/wishlist/${id}`, {
+          method: isAdding ? "POST" : "DELETE",
+          credentials: "same-origin",
+        });
+      } catch {}
+    });
 
     root.querySelectorAll(".pdp-thumb").forEach((thumb) => {
       thumb.addEventListener("click", () => {

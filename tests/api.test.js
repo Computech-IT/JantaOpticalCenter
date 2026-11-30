@@ -59,14 +59,42 @@ describe("Janta Optical Centre Enterprise API", () => {
     assert.ok(products.every((p) => p.name.toLowerCase().includes("wayfarer")));
   });
 
-  it("POST /api/orders calculates authoritative server-side totals & supports tracking", async () => {
+  it("POST /api/orders requires customer login, calculates authoritative totals & supports tracking", async () => {
     const prodRes = await request("/api/products");
     const products = await prodRes.json();
     const first = products[0];
 
-    const orderRes = await request("/api/orders", {
+    // Unauthenticated checkout must be rejected with 401
+    const unauthOrder = await request("/api/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Guest User",
+        phone: "+91 9876543210",
+        address: "123 MG Marg, Gangtok, Sikkim 737101",
+        items: [{ id: first.id, qty: 1, lensPackage: "blue_cut" }],
+      }),
+    });
+    assert.equal(unauthOrder.status, 401);
+
+    // Register a customer and proceed to checkout
+    const custReg = await request("/api/customers/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Test Customer",
+        email: `order_${Date.now()}@example.com`,
+        password: "StrongPassword123!",
+      }),
+    });
+    const { token: custToken } = await custReg.json();
+
+    const orderRes = await request("/api/orders", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${custToken}`,
+      },
       body: JSON.stringify({
         name: "Test Customer",
         phone: "+91 9876543210",
@@ -90,12 +118,43 @@ describe("Janta Optical Centre Enterprise API", () => {
     const tracked = await trackRes.json();
     assert.equal(tracked.orderNumber, order.orderNumber);
     assert.equal(tracked.status, "pending");
+
+    // Customer can view ordered items in /api/customers/orders and cancel a pending order
+    const myOrdersRes = await request("/api/customers/orders", {
+      headers: { Authorization: `Bearer ${custToken}` },
+    });
+    assert.equal(myOrdersRes.status, 200);
+    const myOrders = await myOrdersRes.json();
+    assert.equal(myOrders.length, 1);
+    assert.equal(myOrders[0].items[0].name, first.name);
+
+    const cancelRes = await request(`/api/customers/orders/${order.orderNumber}/cancel`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${custToken}` },
+    });
+    assert.equal(cancelRes.status, 200);
+    const cancelled = await cancelRes.json();
+    assert.equal(cancelled.status, "cancelled");
   });
 
   it("POST /api/orders rejects invalid input via Zod validation", async () => {
-    const res = await request("/api/orders", {
+    const custReg = await request("/api/customers/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Val Tester",
+        email: `val_${Date.now()}@example.com`,
+        password: "StrongPassword123!",
+      }),
+    });
+    const { token: custToken } = await custReg.json();
+
+    const res = await request("/api/orders", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${custToken}`,
+      },
       body: JSON.stringify({
         name: "A",
         phone: "123",
@@ -151,6 +210,28 @@ describe("Janta Optical Centre Enterprise API", () => {
     assert.equal(prescriptions.length, 1);
     assert.equal(prescriptions[0].od_sph, "-1.25");
 
+    // Wishlist add, list, remove
+    const prods = await (await request("/api/products")).json();
+    const wishAdd = await request(`/api/customers/wishlist/${prods[0].id}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(wishAdd.status, 201);
+
+    const wishList = await request("/api/customers/wishlist", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(wishList.status, 200);
+    const wishedItems = await wishList.json();
+    assert.equal(wishedItems.length, 1);
+    assert.equal(wishedItems[0].id, prods[0].id);
+
+    const wishDel = await request(`/api/customers/wishlist/${prods[0].id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(wishDel.status, 200);
+
     // Verify Razorpay HMAC signature helper
     const crypto = require("node:crypto");
     const { verifyRazorpaySignature } = require("../src/controllers/paymentController");
@@ -179,11 +260,25 @@ describe("Janta Optical Centre Enterprise API", () => {
     assert.ok(smXml.includes("<urlset"));
     assert.ok(smXml.includes("/product.html?slug="));
 
-    // 3. Create order & fetch GST invoice
+    // 3. Create order & fetch GST invoice (authenticated as customer)
     const products = await r2.json();
-    const orderRes = await request("/api/orders", {
+    const custReg = await request("/api/customers/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Invoice Tester",
+        email: `inv_${Date.now()}@example.com`,
+        password: "StrongPassword123!",
+      }),
+    });
+    const { token: custToken } = await custReg.json();
+
+    const orderRes = await request("/api/orders", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${custToken}`,
+      },
       body: JSON.stringify({
         name: "Invoice Tester",
         phone: "+91 9988776655",
@@ -206,6 +301,16 @@ describe("Janta Optical Centre Enterprise API", () => {
   it("Checkout supports multipart prescription file upload + eyesight measurements", async () => {
     const prodRes = await request("/api/products");
     const products = await prodRes.json();
+    const custReg = await request("/api/customers/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Rx Checkout Customer",
+        email: `rxchk_${Date.now()}@example.com`,
+        password: "StrongPassword123!",
+      }),
+    });
+    const { token: custToken } = await custReg.json();
 
     const fd = new FormData();
     fd.append("name", "Rx Checkout Customer");
@@ -217,7 +322,11 @@ describe("Janta Optical Centre Enterprise API", () => {
     const pdfBlob = new Blob(["%PDF-1.4\n%Test Rx\n"], { type: "application/pdf" });
     fd.append("prescriptionFile", pdfBlob, "my-rx.pdf");
 
-    const orderRes = await request("/api/orders", { method: "POST", body: fd });
+    const orderRes = await request("/api/orders", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${custToken}` },
+      body: fd,
+    });
     assert.equal(orderRes.status, 201);
     const data = await orderRes.json();
     assert.equal(data.success, true);
@@ -244,11 +353,19 @@ describe("Janta Optical Centre Enterprise API", () => {
     });
     assert.equal(escalateRes.status, 401);
 
-    // 2. Super Admin login with reset password
+    // 2. Super Admin login using an isolated test super_admin account
+    const bcrypt = require("bcryptjs");
+    const testAdminUser = `test_super_${Date.now()}`;
+    const testAdminPass = "TestSuperPass123!";
+    await db.execute(
+      "INSERT INTO admins (username, full_name, role, is_active, password_hash, created_at) VALUES (?, ?, 'super_admin', 1, ?, ?)",
+      [testAdminUser, "Test Super Admin", bcrypt.hashSync(testAdminPass, 10), new Date().toISOString()]
+    );
+
     const loginRes = await request("/api/admin/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: "admin", password: "Joc@Admin2026!9x" }),
+      body: JSON.stringify({ username: testAdminUser, password: testAdminPass }),
     });
     assert.equal(loginRes.status, 200);
     const adminData = await loginRes.json();

@@ -74,12 +74,17 @@
         <a href="#collection" data-filter-gender="women">Women</a>
         <a href="#collection" data-filter-gender="kids">Kids</a>
         <a href="#collection" data-filter-category="sunglasses">Sunglasses</a>
+        <a href="/fit-guide.html">Fit Guide</a>
         <a href="#" id="openTrackOrderNav">Track Order</a>
         <a href="/account.html">Account</a>
         <a href="/admin.html" class="nav-staff-link">Staff Login</a>
       </nav>
 
       <div class="nav-actions">
+        <button class="nav-wishlist-btn" id="navWishlistBtn" aria-label="View Saved Wishlist" title="Saved Wishlist">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          <span class="nav-cart-count" id="navWishlistCount" style="display:none;">0</span>
+        </button>
         <button class="nav-cart-btn" id="openCartBtn" aria-label="Open shopping cart">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
           <span class="nav-cart-count" id="navCartCount">0</span>
@@ -312,190 +317,107 @@
     </div>
   </aside>
 
-  <!-- PRODUCT DETAIL & LENS CONFIGURATOR MODAL -->
+  <!-- PRODUCT DETAIL & LENS CONFIGURATOR MODAL (Mobile App Sheet + Desktop 2-Col Card) -->
   <div class="slideshow-modal" id="imageModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="slideshow-content">
-      <button class="slideshow-close" id="modalClose" aria-label="Close modal">&times;</button>
-      <div class="slideshow-scroller" id="modalViewer"></div>
-      <div class="slideshow-indicators" id="modalThumbs"></div>
-      <div class="slideshow-info">
-        <div class="modal-meta-badges" id="modalBadges"></div>
-        <h3 id="modalTitle">Product Name</h3>
-        <p id="modalDesc" class="modal-desc"></p>
+      <div class="pvm-mobile-bar">
+        <span>Eyewear Details</span>
+        <button type="button" class="slideshow-close" id="modalClose" aria-label="Close modal">&times;</button>
+      </div>
 
-        <div class="lens-selector-box">
-          <label for="modalLensSelect">Select Lens Package</label>
-          <select id="modalLensSelect">
-            <option value="frame_only">Frame Only (Included)</option>
-            <option value="single_vision">Single Vision Anti-Glare (+₹600)</option>
-            <option value="blue_cut">Blue-Cut Computer Protection (+₹1,100)</option>
-            <option value="progressive">Progressive Multifocal (+₹2,400)</option>
-          </select>
+      <div class="pvm-media-col">
+        <div class="slideshow-scroller" id="modalViewer"></div>
+        <div class="slideshow-indicators" id="modalThumbs"></div>
+      </div>
+
+      <div class="slideshow-info">
+        <div class="pvm-body-scroll">
+          <div class="modal-meta-badges" id="modalBadges"></div>
+          <h3 id="modalTitle">Product Name</h3>
+          <p id="modalDesc" class="modal-desc"></p>
+
+          <div class="lens-selector-box">
+            <label for="modalLensSelect">Choose Lens Package</label>
+            <select id="modalLensSelect" hidden>
+              <option value="frame_only">Frame Only (Included)</option>
+              <option value="single_vision">Single Vision Anti-Glare (+₹600)</option>
+              <option value="blue_cut">Blue-Cut Computer Protection (+₹1,100)</option>
+              <option value="progressive">Progressive Multifocal (+₹2,400)</option>
+            </select>
+            <div class="pvm-lens-cards" id="modalLensCards">
+              <button type="button" class="pvm-lens-card active" data-lens="frame_only">
+                <span>Frame Only</span><strong>Included</strong>
+              </button>
+              <button type="button" class="pvm-lens-card" data-lens="single_vision">
+                <span>Single Vision Anti-Glare</span><strong>+₹600</strong>
+              </button>
+              <button type="button" class="pvm-lens-card" data-lens="blue_cut">
+                <span>Blue-Cut Computer</span><strong>+₹1,100</strong>
+              </button>
+              <button type="button" class="pvm-lens-card" data-lens="progressive">
+                <span>Progressive Multifocal</span><strong>+₹2,400</strong>
+              </button>
+            </div>
+          </div>
+
+          <a href="/fit-guide.html" class="pvm-full-link">Size &amp; Optical Fit Guide →</a>
         </div>
 
         <div class="modal-price-row">
-          <p id="modalPrice">₹999</p>
-          <button class="btn btn-primary" id="modalAdd">Add to Cart</button>
+          <div class="pvm-price-block">
+            <small>Total Price</small>
+            <p id="modalPrice">₹999</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="modalAdd">Add to Cart</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- CHECKOUT MODAL (LENSKART / STRIPE-GRADE MOBILE & DESKTOP) -->
-  <div class="checkout-modal" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutHeading">
-    <div class="checkout-card">
+  <!-- QUICK AUTH MODAL BEFORE CHECKOUT (Low-friction Sign Up / Sign In) -->
+  <div class="checkout-modal" id="authCheckoutModal" role="dialog" aria-modal="true" aria-labelledby="authChkHeading">
+    <div class="checkout-card" style="max-width:440px;">
       <div class="checkout-header">
-        <div class="checkout-header-left">
-          <span class="checkout-lock-badge" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </span>
-          <div>
-            <h3 id="checkoutHeading">Secure Checkout</h3>
-            <p class="checkout-sub">Janta Optical Centre • Verified Pricing</p>
-          </div>
+        <div>
+          <h3 id="authChkHeading">Sign in to Checkout</h3>
+          <p class="checkout-sub">Quick 10-second account to track orders &amp; save prescriptions</p>
         </div>
-        <button type="button" class="checkout-close-btn" id="checkoutClose" aria-label="Close checkout">&times;</button>
+        <button type="button" class="checkout-close-btn" id="authCheckoutClose" aria-label="Close">&times;</button>
       </div>
-
-      <form id="checkoutForm" class="checkout-form" style="display:flex;flex-direction:column;flex:1;min-height:0;">
-        <div class="checkout-body">
-          <!-- Expandable Order Summary -->
-          <div class="chk-summary-wrap">
-            <button type="button" class="chk-summary-toggle" id="chkSummaryToggle" aria-expanded="false">
-              <div class="chk-summary-left">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>
-                <span id="checkoutSummaryLabel">Order Summary</span>
-                <span class="chk-chevron">▾</span>
-              </div>
-              <strong id="checkoutSummaryTotal">₹0</strong>
-            </button>
-            <div class="chk-summary-items hidden" id="checkoutSummaryItems"></div>
-          </div>
-
-          <!-- Step 1: Contact & Delivery -->
-          <div class="chk-section">
-            <div class="chk-section-head">
-              <span class="chk-step">1</span>
-              <span>Contact &amp; Delivery</span>
-            </div>
-            <div class="chk-grid-2">
-              <div class="chk-field">
-                <label for="orderName">Full Name *</label>
-                <input type="text" id="orderName" placeholder="Aarav Sharma" required minlength="2" autocomplete="name">
-              </div>
-              <div class="chk-field">
-                <label for="orderPhone">Phone Number *</label>
-                <input type="tel" id="orderPhone" placeholder="+91 98765 43210" required autocomplete="tel">
-              </div>
-            </div>
-            <div class="chk-field">
-              <label for="orderEmail">Email <span class="opt-tag">(Optional, for GST invoice)</span></label>
-              <input type="email" id="orderEmail" placeholder="you@example.com" autocomplete="email">
-            </div>
-            <div class="chk-field">
-              <label for="orderAddress">Delivery Address &amp; PIN *</label>
-              <textarea id="orderAddress" placeholder="House / Flat, Street, Landmark, City, PIN" rows="2" required minlength="8" autocomplete="street-address"></textarea>
-            </div>
-          </div>
-
-          <!-- Step 2: Payment Method (Tappable Cards) -->
-          <div class="chk-section">
-            <div class="chk-section-head">
-              <span class="chk-step">2</span>
-              <span>Payment Method</span>
-            </div>
-            <input type="hidden" id="orderPayment" value="cod">
-            <div class="pay-cards" id="paymentCards">
-              <button type="button" class="pay-card active" data-pay="cod">
-                <span class="pay-card-icon">💵</span>
-                <span class="pay-card-text">
-                  <strong>Cash / UPI on Delivery</strong>
-                  <small>Pay when your eyewear arrives</small>
-                </span>
-                <span class="pay-radio"></span>
-              </button>
-              <button type="button" class="pay-card" data-pay="razorpay">
-                <span class="pay-card-icon">💳</span>
-                <span class="pay-card-text">
-                  <strong>Pay Online (UPI / Cards)</strong>
-                  <small>Instant confirmation via Razorpay</small>
-                </span>
-                <span class="pay-radio"></span>
-              </button>
-              <button type="button" class="pay-card" data-pay="upi">
-                <span class="pay-card-icon">📱</span>
-                <span class="pay-card-text">
-                  <strong>Prepaid UPI (WhatsApp)</strong>
-                  <small>Direct UPI link sent on WhatsApp</small>
-                </span>
-                <span class="pay-radio"></span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Step 3: Eye Prescription (3-Tab Segmented Control) -->
-          <div class="chk-section">
-            <div class="chk-section-head">
-              <span class="chk-step">3</span>
-              <span>Eye Prescription <span class="opt-tag">(Optional)</span></span>
-            </div>
-
-            <div class="rx-tabs" role="tablist">
-              <button type="button" class="rx-tab active" data-rx-tab="later">Send Later</button>
-              <button type="button" class="rx-tab" data-rx-tab="upload">Upload Rx</button>
-              <button type="button" class="rx-tab" data-rx-tab="manual">Enter Power</button>
-            </div>
-
-            <div class="rx-tab-panel" id="rxPanelLater">
-              <p class="rx-later-note">No prescription handy? No problem — our optometrist will reach out on WhatsApp/phone after you place the order, or skip if ordering <strong>Frame Only</strong>.</p>
-            </div>
-
-            <div class="rx-tab-panel hidden" id="rxPanelUpload">
-              <label for="rxFileInput" class="rx-dropzone">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                <strong>Tap to Upload Prescription</strong>
-                <span>Supports JPG, PNG, WebP or PDF (Max 5 MB)</span>
-              </label>
-              <input type="file" id="rxFileInput" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>
-              <div id="rxFilePreview" class="rx-file-preview hidden" style="margin-top:10px;margin-bottom:0;"></div>
-            </div>
-
-            <div class="rx-tab-panel hidden" id="rxPanelManual">
-              <div class="rx-table-card">
-                <div class="rx-table-head">
-                  <span>Eye</span><span>SPH</span><span>CYL</span><span>AXIS</span>
-                </div>
-                <div class="rx-table-row">
-                  <strong>Right (OD)</strong>
-                  <input type="text" id="chkOdSph" placeholder="-1.25">
-                  <input type="text" id="chkOdCyl" placeholder="-0.50">
-                  <input type="text" id="chkOdAxis" placeholder="90">
-                </div>
-                <div class="rx-table-row">
-                  <strong>Left (OS)</strong>
-                  <input type="text" id="chkOsSph" placeholder="-1.50">
-                  <input type="text" id="chkOsCyl" placeholder="-0.25">
-                  <input type="text" id="chkOsAxis" placeholder="85">
-                </div>
-                <div class="rx-pd-bar">
-                  <label for="chkPd">Pupillary Distance (PD mm)</label>
-                  <input type="text" id="chkPd" placeholder="e.g. 62">
-                </div>
-              </div>
-            </div>
-
-            <div class="chk-field" style="margin-top:12px;">
-              <label for="orderNotes">Store Pickup / Special Notes <span class="opt-tag">(Optional)</span></label>
-              <input type="text" id="orderNotes" placeholder="e.g. Pickup at Pakyong store, or Add +1.50">
-            </div>
-          </div>
+      <div class="checkout-body" style="padding:20px 22px;">
+        <div class="rx-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:16px;">
+          <button type="button" class="rx-tab active" data-chk-auth="register">Quick Sign Up</button>
+          <button type="button" class="rx-tab" data-chk-auth="login">Sign In</button>
         </div>
 
-        <div class="checkout-footer-bar">
-          <button type="submit" class="btn-checkout" id="confirmOrderBtn" style="width:100%;">Place Order</button>
-          <p class="checkout-trust-line">100% Authentic Eyewear • 1-Year Warranty • Safe Packaging</p>
-        </div>
-      </form>
+        <form id="chkQuickRegisterForm">
+          <div class="chk-field">
+            <label for="chkRegName">Full Name *</label>
+            <input type="text" id="chkRegName" placeholder="Your full name" required minlength="2" autocomplete="name">
+          </div>
+          <div class="chk-field">
+            <label for="chkRegEmail">Email Address *</label>
+            <input type="email" id="chkRegEmail" placeholder="you@example.com" required autocomplete="email">
+          </div>
+          <div class="chk-field">
+            <label for="chkRegPassword">Create Password (min 8 chars) *</label>
+            <input type="password" id="chkRegPassword" placeholder="At least 8 characters" required minlength="8" autocomplete="new-password">
+          </div>
+          <button type="submit" class="btn-checkout" style="width:100%;margin-top:8px;">Create Account &amp; Continue →</button>
+        </form>
+
+        <form id="chkQuickLoginForm" class="hidden">
+          <div class="chk-field">
+            <label for="chkLoginEmail">Email Address *</label>
+            <input type="email" id="chkLoginEmail" placeholder="you@example.com" required autocomplete="email">
+          </div>
+          <div class="chk-field">
+            <label for="chkLoginPassword">Password *</label>
+            <input type="password" id="chkLoginPassword" placeholder="Your password" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn-checkout" style="width:100%;margin-top:8px;">Sign In &amp; Continue →</button>
+        </form>
+      </div>
     </div>
   </div>
 

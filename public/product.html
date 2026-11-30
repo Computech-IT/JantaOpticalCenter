@@ -15,14 +15,21 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css" />
   <style>
-    .pdp-container { max-width: 1200px; margin: 40px auto; padding: 0 24px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; }
-    .pdp-gallery { background: #fff; border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; }
-    .pdp-main-img { width: 100%; height: 420px; object-fit: contain; margin-bottom: 16px; }
+    .pdp-container { max-width: 1200px; margin: 32px auto 60px; padding: 0 24px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: start; }
+    .pdp-gallery { background: #fff; border: 1px solid var(--border-color); border-radius: 18px; padding: 24px; position: relative; overflow: hidden; }
+    .pdp-main-wrap { overflow: hidden; border-radius: 12px; background: #f8fafc; margin-bottom: 16px; }
+    .pdp-main-img { width: 100%; height: 420px; object-fit: contain; transition: transform 0.35s ease; cursor: zoom-in; }
+    .pdp-main-wrap:hover .pdp-main-img { transform: scale(1.12); }
     .pdp-thumbs { display: flex; gap: 12px; overflow-x: auto; }
-    .pdp-thumb { width: 72px; height: 72px; object-fit: contain; border: 2px solid #e2e8f0; border-radius: 10px; cursor: pointer; padding: 4px; background: #fff; }
+    .pdp-thumb { width: 72px; height: 72px; object-fit: contain; border: 2px solid #e2e8f0; border-radius: 10px; cursor: pointer; padding: 4px; background: #fff; transition: border-color 0.15s; }
     .pdp-thumb.active { border-color: var(--accent); }
     .pdp-info h1 { font-family: 'Playfair Display', serif; font-size: 2.2rem; margin: 10px 0 8px; }
-    .pdp-price { font-size: 1.8rem; font-weight: 700; color: var(--primary); margin: 16px 0; }
+    .pdp-price { font-size: 1.85rem; font-weight: 800; color: var(--primary); margin: 16px 0; }
+    .pdp-fit-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; margin: 16px 0; text-align: center; }
+    .pdp-fit-strip span { display: block; font-size: 11px; color: #64748b; }
+    .pdp-fit-strip strong { font-size: 13px; color: #0f172a; }
+    .pdp-trust-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+    .pdp-trust-item { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #334155; background: #f8fafc; padding: 10px 12px; border-radius: 10px; }
     .pdp-specs { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 14px; }
     .pdp-specs td { padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
     .pdp-specs td:first-child { color: var(--text-muted); width: 40%; }
@@ -30,9 +37,12 @@
     .lens-option { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border: 1.5px solid #e2e8f0; border-radius: 10px; cursor: pointer; background: #fff; transition: 0.2s; }
     .lens-option.selected { border-color: var(--accent); background: #f0fdff; }
     .lens-option input { margin-right: 10px; }
-    .breadcrumb { max-width: 1200px; margin: 24px auto 0; padding: 0 24px; font-size: 13px; color: var(--text-muted); }
+    .btn-wish-pdp { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 18px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #fff; color: #0f172a; font-weight: 600; font-size: 13px; }
+    .btn-wish-pdp.active { border-color: #ef4444; background: #fff1f2; color: #ef4444; }
+    .btn-wish-pdp.active svg { fill: #ef4444; }
+    .breadcrumb { max-width: 1200px; margin: 20px auto 0; padding: 0 24px; font-size: 13px; color: var(--text-muted); }
     .breadcrumb a:hover { color: var(--primary); }
-    @media (max-width: 860px) { .pdp-container { grid-template-columns: 1fr; gap: 28px; } .pdp-main-img { height: 280px; } }
+    @media (max-width: 860px) { .pdp-container { grid-template-columns: 1fr; gap: 24px; } .pdp-main-img { height: 260px; } }
   </style>
 </head>
 

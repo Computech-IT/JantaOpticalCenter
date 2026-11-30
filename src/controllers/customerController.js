@@ -103,7 +103,7 @@ async function getProfile(req, res, next) {
 async function getMyOrders(req, res, next) {
   try {
     const rows = await db.query(
-      `SELECT id, order_number, subtotal, shipping_fee, total, status, payment_method, payment_status, items_json, created_at
+      `SELECT id, order_number, phone, address, subtotal, shipping_fee, total, status, payment_method, payment_status, items_json, prescription_json, created_at
        FROM orders
        WHERE customer_id = ? OR LOWER(customer_email) = ?
        ORDER BY id DESC LIMIT 50`,
@@ -112,12 +112,50 @@ async function getMyOrders(req, res, next) {
     res.json(
       rows.map((r) => {
         let items = [];
+        let prescription = null;
         try {
           items = JSON.parse(r.items_json || "[]");
         } catch {}
-        return { ...r, items };
+        try {
+          prescription = r.prescription_json ? JSON.parse(r.prescription_json) : null;
+        } catch {}
+        return { ...r, items, prescription };
       })
     );
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function cancelMyOrder(req, res, next) {
+  try {
+    const orderNumber = String(req.params.orderNumber || "").trim().toUpperCase();
+    const order = await db.getOne(
+      "SELECT id, order_number, status, customer_id, customer_email FROM orders WHERE order_number = ?",
+      [orderNumber]
+    );
+
+    if (
+      !order ||
+      (Number(order.customer_id) !== Number(req.customer.id) &&
+        String(order.customer_email || "").toLowerCase() !== req.customer.email.toLowerCase())
+    ) {
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    const currentStatus = String(order.status || "pending").toLowerCase();
+    if (!["pending", "confirmed"].includes(currentStatus)) {
+      return res.status(400).json({
+        error: `Order cannot be cancelled because it is already ${currentStatus}. Please contact our store.`,
+      });
+    }
+
+    await db.execute("UPDATE orders SET status = 'cancelled', updated_at = ? WHERE id = ?", [
+      new Date().toISOString(),
+      order.id,
+    ]);
+
+    res.json({ success: true, orderNumber: order.order_number, status: "cancelled" });
   } catch (err) {
     next(err);
   }
@@ -177,13 +215,82 @@ async function deletePrescription(req, res, next) {
   }
 }
 
+async function listWishlist(req, res, next) {
+  try {
+    const { parseImageField } = require("../middleware/upload");
+    const rows = await db.query(
+      `SELECT p.id, p.sku, p.slug, p.name, p.price, p.shape, p.frame_material, p.img
+       FROM wishlists w
+       JOIN products p ON p.id = w.product_id
+       WHERE w.customer_id = ?
+       ORDER BY w.id DESC`,
+      [req.customer.id]
+    );
+    res.json(
+      rows.map((p) => ({
+        id: p.id,
+        sku: p.sku,
+        slug: p.slug || `product-${p.id}`,
+        name: p.name,
+        price: Number(p.price),
+        shape: p.shape || "wayfarer",
+        frame_material: p.frame_material || "Acetate",
+        images: parseImageField(p.img),
+      }))
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function addWishlist(req, res, next) {
+  try {
+    const productId = parseInt(req.params.productId, 10);
+    if (isNaN(productId)) return res.status(400).json({ error: "Invalid product ID" });
+    const prod = await db.getOne("SELECT id FROM products WHERE id = ?", [productId]);
+    if (!prod) return res.status(404).json({ error: "Product not found" });
+
+    const existing = await db.getOne(
+      "SELECT id FROM wishlists WHERE customer_id = ? AND product_id = ?",
+      [req.customer.id, productId]
+    );
+    if (!existing) {
+      await db.execute(
+        "INSERT INTO wishlists (customer_id, product_id, created_at) VALUES (?, ?, ?)",
+        [req.customer.id, productId, new Date().toISOString()]
+      );
+    }
+    res.status(201).json({ success: true, productId });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function removeWishlist(req, res, next) {
+  try {
+    const productId = parseInt(req.params.productId, 10);
+    if (isNaN(productId)) return res.status(400).json({ error: "Invalid product ID" });
+    await db.execute("DELETE FROM wishlists WHERE customer_id = ? AND product_id = ?", [
+      req.customer.id,
+      productId,
+    ]);
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   register,
   login,
   logout,
   getProfile,
   getMyOrders,
+  cancelMyOrder,
   listPrescriptions,
   savePrescription,
   deletePrescription,
+  listWishlist,
+  addWishlist,
+  removeWishlist,
 };

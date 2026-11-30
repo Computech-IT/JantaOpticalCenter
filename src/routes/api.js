@@ -71,11 +71,11 @@ function parseMultipartOrderFields(req, _res, next) {
   next();
 }
 
-// Public Orders & Tracking
+// Public Orders & Tracking (Checkout requires authenticated customer session)
 router.post(
   "/orders",
   orderLimiter,
-  optionalCustomer,
+  verifyCustomer,
   prescriptionUpload.single("prescriptionFile"),
   verifyUploadedPrescription,
   parseMultipartOrderFields,
@@ -96,9 +96,13 @@ router.post("/customers/login", authLimiter, validate(customerLoginSchema), cust
 router.post("/customers/logout", customerCtrl.logout);
 router.get("/customers/me", verifyCustomer, customerCtrl.getProfile);
 router.get("/customers/orders", verifyCustomer, customerCtrl.getMyOrders);
+router.post("/customers/orders/:orderNumber/cancel", verifyCustomer, customerCtrl.cancelMyOrder);
 router.get("/customers/prescriptions", verifyCustomer, customerCtrl.listPrescriptions);
 router.post("/customers/prescriptions", verifyCustomer, validate(prescriptionSchema), customerCtrl.savePrescription);
 router.delete("/customers/prescriptions/:id", verifyCustomer, customerCtrl.deletePrescription);
+router.get("/customers/wishlist", verifyCustomer, customerCtrl.listWishlist);
+router.post("/customers/wishlist/:productId", verifyCustomer, customerCtrl.addWishlist);
+router.delete("/customers/wishlist/:productId", verifyCustomer, customerCtrl.removeWishlist);
 
 // Admin Auth
 router.post("/admin/login", authLimiter, validate(loginSchema), adminCtrl.login);

@@ -3251,3 +3251,397 @@ button {
     background: #ffffff;
   }
 }
+
+/* =========================================
+   ELEVATED PRODUCT CARDS & WISHLIST UI
+   ========================================= */
+.nav-wishlist-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #0f172a;
+  transition: background 0.15s, color 0.15s;
+}
+
+.nav-wishlist-btn:hover,
+.nav-wishlist-btn.active {
+  background: #fef2f2;
+  color: #ef4444;
+}
+
+.product-card {
+  border: 1px solid #eef2f6;
+  border-radius: 16px;
+  background: #ffffff;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  overflow: hidden;
+}
+
+@media (hover: hover) {
+  .product-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.08);
+    border-color: #cbd5e1;
+  }
+}
+
+.product-image-wrap {
+  position: relative;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  overflow: hidden;
+}
+
+.wishlist-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  transition: transform 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.wishlist-btn:hover {
+  transform: scale(1.08);
+  color: #ef4444;
+}
+
+.wishlist-btn.active {
+  color: #ef4444;
+  background: #fff1f2;
+}
+
+.wishlist-btn.active svg {
+  fill: #ef4444;
+}
+
+.product-info h3 a {
+  color: #0f172a;
+  transition: color 0.15s;
+}
+
+.product-info h3 a:hover {
+  color: #009da8;
+}
+
+.add-to-cart-btn {
+  background: #111111;
+  color: #ffffff;
+  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.18s, transform 0.15s;
+}
+
+.add-to-cart-btn:hover:not(:disabled) {
+  background: #00bac6;
+  transform: scale(1.05);
+}
+
+.add-to-cart-btn:disabled {
+  background: #cbd5e1;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   PRODUCT QUICK-VIEW MODAL V2
+   (Desktop 2-Col Dialog vs Mobile Native App Sheet)
+   ========================================= */
+.slideshow-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  background: rgba(15, 23, 42, 0.72) !important;
+  backdrop-filter: blur(6px);
+  z-index: 10005 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 20px !important;
+}
+
+.slideshow-content {
+  background: #ffffff !important;
+  width: 880px !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: 90vh !important;
+  border-radius: 20px !important;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28) !important;
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  grid-template-rows: auto !important;
+  overflow: hidden !important;
+  position: relative !important;
+}
+
+.pvm-mobile-bar {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 10;
+}
+
+.pvm-mobile-bar span {
+  display: none;
+}
+
+.slideshow-close {
+  position: static !important;
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  font-size: 22px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+}
+
+.pvm-media-col {
+  background: #f8fafc;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-right: 1px solid #eef2f6;
+}
+
+.slideshow-scroller {
+  height: 320px !important;
+}
+
+.slideshow-item {
+  height: 100% !important;
+}
+
+.slideshow-item img {
+  max-height: 290px !important;
+  max-width: 92% !important;
+  box-shadow: none !important;
+}
+
+.slideshow-indicators {
+  padding: 12px 0 0 !important;
+  gap: 8px !important;
+}
+
+.slideshow-thumb {
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 10px !important;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0 !important;
+  padding: 3px;
+  object-fit: contain !important;
+}
+
+.slideshow-thumb.active {
+  border-color: #00bac6 !important;
+  transform: none !important;
+}
+
+.slideshow-info {
+  text-align: left !important;
+  padding: 28px 28px 20px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.slideshow-info h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 24px !important;
+  color: #0f172a !important;
+  margin: 4px 0 6px !important;
+}
+
+.slideshow-info p.modal-desc {
+  font-size: 13.5px !important;
+  color: #64748b !important;
+  font-weight: 400 !important;
+  margin: 0 0 16px !important;
+  line-height: 1.55 !important;
+}
+
+.pvm-lens-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pvm-lens-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.pvm-lens-card span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.pvm-lens-card strong {
+  font-size: 11.5px;
+  color: #009da8;
+}
+
+.pvm-lens-card.active {
+  border-color: #00bac6;
+  background: #f0fdff;
+}
+
+.pvm-full-link {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #009da8;
+}
+
+.modal-price-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid #eef2f6;
+}
+
+.pvm-price-block small {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.pvm-price-block p {
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+  margin: 0 !important;
+}
+
+.modal-price-row .btn {
+  flex: 1;
+  border-radius: 10px;
+  padding: 13px 20px;
+}
+
+/* MOBILE FULL-SCREEN NATIVE APP SHEET */
+@media (max-width: 768px) {
+  .slideshow-modal {
+    padding: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+  }
+
+  .slideshow-content {
+    width: 100% !important;
+    height: 100% !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    grid-template-columns: none !important;
+  }
+
+  .pvm-mobile-bar {
+    position: sticky;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: #ffffff;
+    border-bottom: 1px solid #eef2f6;
+  }
+
+  .pvm-mobile-bar span {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .pvm-media-col {
+    padding: 12px 14px 10px;
+    border-right: none;
+    border-bottom: 1px solid #eef2f6;
+    flex-shrink: 0;
+  }
+
+  .slideshow-scroller {
+    height: 200px !important;
+  }
+
+  .slideshow-item img {
+    max-height: 185px !important;
+  }
+
+  .slideshow-thumb {
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  .slideshow-info {
+    flex: 1;
+    padding: 14px 16px 0 !important;
+    overflow: hidden;
+    display: flex !important;
+    flex-direction: column !important;
+    max-height: none;
+  }
+
+  .pvm-body-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding-bottom: 12px;
+  }
+
+  .slideshow-info h3 {
+    font-size: 20px !important;
+  }
+
+  .pvm-lens-cards {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .modal-price-row {
+    position: sticky;
+    bottom: 0;
+    background: #ffffff;
+    padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+    margin-top: 0;
+  }
+}

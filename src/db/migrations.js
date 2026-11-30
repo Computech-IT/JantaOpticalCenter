@@ -189,6 +189,25 @@ async function runMigrations() {
     )`);
   }
 
+  // Customer Wishlist table
+  if (db.isMysql) {
+    await db.execute(`CREATE TABLE IF NOT EXISTS wishlists (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      customer_id INT NOT NULL,
+      product_id INT NOT NULL,
+      created_at TEXT,
+      UNIQUE KEY uniq_cust_prod (customer_id, product_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  } else {
+    await db.execute(`CREATE TABLE IF NOT EXISTS wishlists (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER NOT NULL,
+      product_id INTEGER NOT NULL,
+      created_at TEXT,
+      UNIQUE(customer_id, product_id)
+    )`);
+  }
+
   // Evolve admins table with RBAC & staff management fields
   await ensureColumn("admins", "full_name", "VARCHAR(120)");
   await ensureColumn("admins", "email", "VARCHAR(255)");

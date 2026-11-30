@@ -31,6 +31,22 @@ document.addEventListener("DOMContentLoaded", () => {
   const searchInput = document.getElementById("search-product");
   const changePasswordForm = document.getElementById("change-password-form");
 
+  // Persistent Light / Dark Theme Toggle
+  const themeBtn = document.getElementById("theme-toggle-btn");
+  const themeIcon = document.getElementById("theme-toggle-icon");
+  function applyAdminTheme(theme) {
+    document.body.setAttribute("data-theme", theme);
+    localStorage.setItem("admin_theme", theme);
+    if (themeIcon) {
+      themeIcon.className = theme === "light" ? "fa-solid fa-moon" : "fa-solid fa-sun";
+    }
+  }
+  applyAdminTheme(localStorage.getItem("admin_theme") || "dark");
+  themeBtn?.addEventListener("click", () => {
+    const current = document.body.getAttribute("data-theme") || "dark";
+    applyAdminTheme(current === "dark" ? "light" : "dark");
+  });
+
   const sidebarItems = document.querySelectorAll(".sidebar-nav .nav-item");
   const navAnalytics = document.getElementById("nav-analytics");
   const navStaff = document.getElementById("nav-staff");
@@ -60,6 +76,35 @@ document.addEventListener("DOMContentLoaded", () => {
     toast.textContent = message;
     container.appendChild(toast);
     setTimeout(() => toast.remove(), 3200);
+  }
+
+  function showAdminConfirm({ title, message, confirmText = "Delete" }) {
+    return new Promise((resolve) => {
+      const modal = document.getElementById("admin-confirm-modal");
+      const titleEl = document.getElementById("admin-confirm-title");
+      const msgEl = document.getElementById("admin-confirm-msg");
+      const okBtn = document.getElementById("admin-confirm-ok");
+      const cancelBtn = document.getElementById("admin-confirm-cancel");
+      if (!modal) return resolve(false);
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      okBtn.textContent = confirmText;
+      modal.classList.remove("hidden");
+      modal.classList.add("active");
+
+      const done = (val) => {
+        modal.classList.remove("active");
+        modal.classList.add("hidden");
+        okBtn.removeEventListener("click", onOk);
+        cancelBtn.removeEventListener("click", onCancel);
+        resolve(val);
+      };
+      const onOk = () => done(true);
+      const onCancel = () => done(false);
+      okBtn.addEventListener("click", onOk);
+      cancelBtn.addEventListener("click", onCancel);
+    });
   }
 
   function authHeaders(extra = {}) {
@@ -315,45 +360,121 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // POS Billing Terminal
+  // Enterprise Visual POS Terminal
   const LENS_PRICES = {
     frame_only: { label: "Frame Only", price: 0 },
-    single_vision: { label: "Single Vision Anti-Glare", price: 600 },
-    blue_cut: { label: "Blue-Cut Computer", price: 1100 },
-    progressive: { label: "Progressive Multifocal", price: 2400 },
+    single_vision: { label: "Anti-Glare (+₹600)", price: 600 },
+    blue_cut: { label: "Blue-Cut (+₹1,100)", price: 1100 },
+    progressive: { label: "Progressive (+₹2,400)", price: 2400 },
   };
   let posCart = [];
+  let posCategory = "all";
+  let posSearchTerm = "";
 
   function populatePosProducts() {
-    const sel = document.getElementById("pos-product");
-    if (!sel) return;
-    sel.innerHTML = allProducts
-      .map(
-        (p) =>
-          `<option value="${Number(p.id)}">${escapeHtml(p.name)} — ₹${Number(p.price).toLocaleString("en-IN")} (Stock: ${Number(p.stock ?? 0)})</option>`
-      )
+    renderPosGrid();
+  }
+
+  function renderPosGrid() {
+    const grid = document.getElementById("pos-product-grid");
+    if (!grid) return;
+    const filtered = allProducts.filter((p) => {
+      const catOk = posCategory === "all" || p.category === posCategory;
+      const qOk =
+        !posSearchTerm ||
+        p.name.toLowerCase().includes(posSearchTerm) ||
+        String(p.sku || "").toLowerCase().includes(posSearchTerm);
+      return catOk && qOk;
+    });
+
+    if (filtered.length === 0) {
+      grid.innerHTML = '<p style="grid-column:1/-1;color:var(--text-muted);font-size:0.85rem;">No frames match your search.</p>';
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .map((p) => {
+        const img = p.images?.[0] ? `/images/products/${encodeURIComponent(p.images[0])}` : "";
+        const stock = Number(p.stock ?? 0);
+        return `
+          <button type="button" class="pos-card" data-pos-add="${Number(p.id)}" ${stock <= 0 ? "disabled" : ""}>
+            <div class="pos-card-img">
+              ${img ? `<img src="${img}" alt="${escapeHtml(p.name)}">` : '<i class="fa-solid fa-glasses" style="font-size:1.8rem;color:#94a3b8;"></i>'}
+            </div>
+            <div class="pos-card-body">
+              <div class="pos-card-meta">
+                <span>${escapeHtml(p.sku || "")}</span>
+                <span style="color:${stock <= 5 ? "#f59e0b" : "#10b981"};font-weight:600;">${stock > 0 ? `${stock} left` : "Out"}</span>
+              </div>
+              <strong>${escapeHtml(p.name)}</strong>
+              <span class="pos-card-price">₹${Number(p.price).toLocaleString("en-IN")}</span>
+            </div>
+          </button>
+        `;
+      })
       .join("");
+
+    grid.querySelectorAll("[data-pos-add]").forEach((card) => {
+      card.addEventListener("click", () => addProductToPosBill(Number(card.dataset.posAdd)));
+    });
+  }
+
+  function addProductToPosBill(prodId) {
+    const prod = allProducts.find((p) => Number(p.id) === prodId);
+    if (!prod || Number(prod.stock ?? 0) <= 0) return;
+    const existing = posCart.find(
+      (i) => Number(i.productId) === prodId && i.lensPackage === "frame_only"
+    );
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      posCart.push({
+        productId: prod.id,
+        name: prod.name,
+        framePrice: Number(prod.price),
+        lensPackage: "frame_only",
+        qty: 1,
+      });
+    }
+    renderPosCart();
   }
 
   function renderPosCart() {
     const listEl = document.getElementById("pos-items-list");
+    const countEl = document.getElementById("pos-bill-count");
     const discount = Math.max(0, Number(document.getElementById("pos-discount")?.value || 0));
     let subtotal = 0;
+    let totalItems = 0;
 
     if (posCart.length === 0) {
-      if (listEl) listEl.innerHTML = '<p style="color:#94a3b8;font-size:0.85rem;">No items added yet.</p>';
+      if (listEl) listEl.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;text-align:center;padding:1.25rem 0;">Tap any frame on the left to add it to the bill.</p>';
     } else if (listEl) {
       listEl.innerHTML = posCart
         .map((item, idx) => {
-          const line = item.unitPrice * item.qty;
+          const lens = LENS_PRICES[item.lensPackage] || LENS_PRICES.frame_only;
+          const unit = item.framePrice + lens.price;
+          const line = unit * item.qty;
           subtotal += line;
+          totalItems += item.qty;
           return `
             <div class="pos-item-row">
-              <div>
-                <strong>${escapeHtml(item.name)}</strong><br>
-                <small style="color:#94a3b8">${escapeHtml(item.lensLabel)} × ${item.qty}</small>
+              <div style="flex:1;min-width:0;">
+                <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.name)}</strong>
+                <div class="pos-item-controls">
+                  <button type="button" class="pos-qty-btn" data-pos-qty="${idx}" data-delta="-1">−</button>
+                  <span style="font-weight:700;min-width:16px;text-align:center;">${item.qty}</span>
+                  <button type="button" class="pos-qty-btn" data-pos-qty="${idx}" data-delta="1">+</button>
+                  <select class="pos-item-lens" data-pos-lens="${idx}">
+                    ${Object.entries(LENS_PRICES)
+                      .map(
+                        ([k, v]) =>
+                          `<option value="${k}" ${item.lensPackage === k ? "selected" : ""}>${escapeHtml(v.label)}</option>`
+                      )
+                      .join("")}
+                  </select>
+                </div>
               </div>
-              <div style="display:flex;align-items:center;gap:10px;">
+              <div style="display:flex;align-items:center;gap:8px;">
                 <strong>₹${line.toLocaleString("en-IN")}</strong>
                 <button type="button" data-pos-remove="${idx}" style="color:#f87171;background:none;border:none;cursor:pointer;font-weight:700;">✕</button>
               </div>
@@ -361,6 +482,23 @@ document.addEventListener("DOMContentLoaded", () => {
           `;
         })
         .join("");
+
+      listEl.querySelectorAll("[data-pos-qty]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.posQty);
+          const delta = Number(btn.dataset.delta);
+          posCart[idx].qty += delta;
+          if (posCart[idx].qty <= 0) posCart.splice(idx, 1);
+          renderPosCart();
+        });
+      });
+
+      listEl.querySelectorAll("[data-pos-lens]").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          posCart[Number(sel.dataset.posLens)].lensPackage = sel.value;
+          renderPosCart();
+        });
+      });
 
       listEl.querySelectorAll("[data-pos-remove]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -370,31 +508,65 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
+    if (countEl) countEl.textContent = `${totalItems} ${totalItems === 1 ? "item" : "items"}`;
     const total = Math.max(0, subtotal - discount);
     document.getElementById("pos-subtotal").textContent = `₹${subtotal.toLocaleString("en-IN")}`;
     document.getElementById("pos-discount-display").textContent = `₹${Math.min(subtotal, discount).toLocaleString("en-IN")}`;
     document.getElementById("pos-total").textContent = `₹${total.toLocaleString("en-IN")}`;
+    const chargeBtn = document.getElementById("pos-charge-btn");
+    if (chargeBtn) {
+      chargeBtn.innerHTML = `<i class="fa-solid fa-print"></i> Charge &amp; Print Invoice • ₹${total.toLocaleString("en-IN")}`;
+    }
   }
 
-  document.getElementById("pos-discount")?.addEventListener("input", renderPosCart);
-  document.getElementById("pos-add-item-btn")?.addEventListener("click", () => {
-    const prodId = Number(document.getElementById("pos-product")?.value);
-    const lensKey = document.getElementById("pos-lens")?.value || "frame_only";
-    const qty = Math.max(1, Number(document.getElementById("pos-qty")?.value || 1));
-    const prod = allProducts.find((p) => Number(p.id) === prodId);
-    if (!prod) return showToast("Select a product first", "error");
+  document.getElementById("pos-search-input")?.addEventListener("input", (e) => {
+    posSearchTerm = e.target.value.trim().toLowerCase();
+    renderPosGrid();
+  });
 
-    const lens = LENS_PRICES[lensKey] || LENS_PRICES.frame_only;
-    posCart.push({
-      productId: prod.id,
-      name: prod.name,
-      lensPackage: lensKey,
-      lensLabel: lens.label,
-      unitPrice: Number(prod.price) + lens.price,
-      qty,
+  // Barcode scanner / Enter shortcut adds first matching frame
+  document.getElementById("pos-search-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const firstCard = document.querySelector("#pos-product-grid .pos-card:not(:disabled)");
+      if (firstCard) addProductToPosBill(Number(firstCard.dataset.posAdd));
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && !sections.billing?.classList.contains("hidden") && document.activeElement.tagName !== "INPUT") {
+      e.preventDefault();
+      document.getElementById("pos-search-input")?.focus();
+    }
+  });
+
+  document.querySelectorAll("#pos-cat-pills .pos-cat-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      document.querySelectorAll("#pos-cat-pills .pos-cat-pill").forEach((p) => p.classList.remove("active"));
+      pill.classList.add("active");
+      posCategory = pill.dataset.posCat || "all";
+      renderPosGrid();
     });
+  });
+
+  document.querySelectorAll("#pos-pay-pills .pos-pay-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      document.querySelectorAll("#pos-pay-pills .pos-pay-pill").forEach((p) => p.classList.remove("active"));
+      pill.classList.add("active");
+      document.getElementById("pos-payment").value = pill.dataset.posPay || "cash";
+    });
+  });
+
+  document.getElementById("pos-rx-toggle")?.addEventListener("click", () => {
+    document.getElementById("pos-rx-panel")?.classList.toggle("hidden");
+  });
+
+  document.getElementById("pos-clear-bill")?.addEventListener("click", () => {
+    posCart = [];
     renderPosCart();
   });
+
+  document.getElementById("pos-discount")?.addEventListener("input", renderPosCart);
 
   document.getElementById("pos-billing-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -502,7 +674,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     listEl.querySelectorAll("[data-del-sale]").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        if (!confirm("Delete this sales record permanently?")) return;
+        const ok = await showAdminConfirm({
+          title: "Delete Sales Record?",
+          message: "This will permanently remove the bill from your daily sales reports.",
+          confirmText: "Delete Bill",
+        });
+        if (!ok) return;
         const r = await apiFetch(`/api/admin/sales/${btn.dataset.delSale}`, { method: "DELETE" });
         if (r.ok) {
           showToast("Sales record deleted");
@@ -885,7 +1062,12 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function deleteProduct(id) {
-    if (!confirm("Delete this product permanently?")) return;
+    const ok = await showAdminConfirm({
+      title: "Delete Product?",
+      message: "This will permanently remove the eyewear frame and its images from your catalog.",
+      confirmText: "Delete Product",
+    });
+    if (!ok) return;
     try {
       const res = await apiFetch(`/api/admin/products/${id}`, { method: "DELETE" });
       const data = await res.json();
