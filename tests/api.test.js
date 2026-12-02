@@ -483,4 +483,136 @@ describe("Janta Optical Centre Enterprise API", () => {
     });
     assert.equal(foreignOriginRes.status, 403);
   });
+
+  it("Sessions enforce 15-min idle expiration, logout revocation, and staff deactivation", async () => {
+    const jwt = require("jsonwebtoken");
+    const bcrypt = require("bcryptjs");
+    const env = require("../src/config/env");
+    const sessionStore = require("../src/services/sessionStore");
+
+    // 1. Admin session lifecycle + idle timeout
+    const idleAdminUser = `idle_admin_${Date.now()}`;
+    const idleAdminPass = "IdlePass123!";
+    await db.execute(
+      "INSERT INTO admins (username, full_name, role, is_active, password_hash, created_at) VALUES (?, ?, 'super_admin', 1, ?, ?)",
+      [idleAdminUser, "Idle Test Admin", bcrypt.hashSync(idleAdminPass, 10), new Date().toISOString()]
+    );
+
+    const loginRes = await request("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: idleAdminUser, password: idleAdminPass }),
+    });
+    assert.equal(loginRes.status, 200);
+    const loginBody = await loginRes.json();
+    assert.equal(loginBody.idleTimeoutMinutes, 15);
+    assert.ok(loginBody.expiresAt > Date.now());
+
+    // Valid before idle timeout
+    const meOk = await request("/api/admin/me", {
+      headers: { Authorization: `Bearer ${loginBody.token}` },
+    });
+    assert.equal(meOk.status, 200);
+    assert.ok(meOk.headers.get("cache-control")?.includes("no-store"));
+
+    // Simulate > 15 minutes of inactivity in DB + clear cache
+    const decoded = jwt.verify(loginBody.token, env.JWT_SECRET);
+    await db.execute("UPDATE sessions SET expires_at = ? WHERE sid = ?", [
+      Date.now() - 1000,
+      decoded.sid,
+    ]);
+    sessionStore.clearCacheForTest();
+
+    const expiredRes = await request("/api/admin/me", {
+      headers: { Authorization: `Bearer ${loginBody.token}` },
+    });
+    assert.equal(expiredRes.status, 401);
+    const expiredBody = await expiredRes.json();
+    assert.equal(expiredBody.code, "SESSION_IDLE_TIMEOUT");
+
+    // 2. Logout immediately revokes bearer token
+    const login2 = await request("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: idleAdminUser, password: idleAdminPass }),
+    });
+    const { token: freshToken } = await login2.json();
+
+    const logoutRes = await request("/api/admin/logout", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${freshToken}` },
+    });
+    assert.equal(logoutRes.status, 200);
+
+    const postLogoutMe = await request("/api/admin/me", {
+      headers: { Authorization: `Bearer ${freshToken}` },
+    });
+    assert.equal(postLogoutMe.status, 401);
+
+    // 3. Deactivating staff immediately revokes active sessions
+    const superLogin = await request("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: idleAdminUser, password: idleAdminPass }),
+    });
+    const { token: superTok } = await superLogin.json();
+
+    const staffName = `staff_rev_${Date.now()}`;
+    const staffCreate = await request("/api/admin/staff", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${superTok}` },
+      body: JSON.stringify({
+        username: staffName,
+        fullName: "Revoke Test Staff",
+        role: "manager",
+        password: "StaffPass123!",
+      }),
+    });
+    const { staff } = await staffCreate.json();
+
+    const staffLogin = await request("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: staffName, password: "StaffPass123!" }),
+    });
+    const { token: staffTok } = await staffLogin.json();
+
+    const deactivate = await request(`/api/admin/staff/${staff.id}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${superTok}` },
+      body: JSON.stringify({ isActive: false }),
+    });
+    assert.equal(deactivate.status, 200);
+
+    const staffAfterDisable = await request("/api/admin/me", {
+      headers: { Authorization: `Bearer ${staffTok}` },
+    });
+    assert.equal(staffAfterDisable.status, 401);
+
+    // 4. Customer idle timeout + logout revocation
+    const custEmail = `idle_cust_${Date.now()}@example.com`;
+    const custReg = await request("/api/customers/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Idle Cust",
+        email: custEmail,
+        password: "StrongPassword123!",
+      }),
+    });
+    const { token: custTok } = await custReg.json();
+    const custDec = jwt.verify(custTok, env.JWT_SECRET);
+    await db.execute("UPDATE sessions SET expires_at = ? WHERE sid = ?", [
+      Date.now() - 1000,
+      custDec.sid,
+    ]);
+    sessionStore.clearCacheForTest();
+
+    const custIdleRes = await request("/api/customers/me", {
+      headers: { Authorization: `Bearer ${custTok}` },
+    });
+    assert.equal(custIdleRes.status, 401);
+    const custIdleBody = await custIdleRes.json();
+    assert.equal(custIdleBody.code, "SESSION_IDLE_TIMEOUT");
+  });
 });

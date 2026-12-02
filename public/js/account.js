@@ -98,15 +98,49 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch {}
   }
 
+  const CUST_IDLE_MS = 15 * 60 * 1000;
+  const CUST_ACT_KEY = "cust_last_activity";
+  let custSignedIn = false;
+  let custLastPingAt = Date.now();
+
+  function touchCustActivity() {
+    if (!custSignedIn) return;
+    const now = Date.now();
+    try {
+      const prev = Number(localStorage.getItem(CUST_ACT_KEY) || 0);
+      if (now - prev > 4000) localStorage.setItem(CUST_ACT_KEY, String(now));
+    } catch {}
+  }
+  ["mousemove", "mousedown", "keydown", "touchstart", "scroll", "click"].forEach((ev) => {
+    window.addEventListener(ev, touchCustActivity, { passive: true });
+  });
+  setInterval(async () => {
+    if (!custSignedIn) return;
+    const now = Date.now();
+    const last = Number(localStorage.getItem(CUST_ACT_KEY) || now);
+    if (now - last >= CUST_IDLE_MS) {
+      custSignedIn = false;
+      await fetch("/api/customers/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+      showToast("Signed out after 15 minutes of inactivity.");
+      checkSession();
+    } else if (now - last < 90_000 && now - custLastPingAt >= 4 * 60 * 1000) {
+      custLastPingAt = now;
+      fetch("/api/customers/session/ping", { method: "POST", credentials: "same-origin" }).catch(() => {});
+    }
+  }, 15_000);
+
   async function checkSession() {
     try {
       const res = await fetch("/api/customers/me", { credentials: "same-origin" });
       if (!res.ok) {
+        custSignedIn = false;
         authView.classList.remove("hidden");
         dashboard.classList.add("hidden");
         return;
       }
       const { customer } = await res.json();
+      custSignedIn = true;
+      try { localStorage.setItem(CUST_ACT_KEY, String(Date.now())); } catch {}
       document.getElementById("custName").textContent = customer.name;
       document.getElementById("custEmail").textContent = customer.email;
       const initials = String(customer.name || "C")

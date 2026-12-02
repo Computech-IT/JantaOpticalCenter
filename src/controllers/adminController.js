@@ -5,6 +5,8 @@ const jwt = require("jsonwebtoken");
 const db = require("../db");
 const env = require("../config/env");
 const { prescriptionDir } = require("../middleware/upload");
+const { extractAdminToken } = require("../middleware/auth");
+const sessionStore = require("../services/sessionStore");
 
 // Precomputed dummy hash to equalize timing when username does not exist
 const DUMMY_BCRYPT_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8lM7A8e2t3p8sR6m5eF0g2y1z9K8xS";
@@ -34,8 +36,15 @@ async function login(req, res, next) {
     const now = new Date().toISOString();
     await db.execute("UPDATE admins SET last_login_at = ? WHERE id = ?", [now, admin.id]);
 
+    const { sid, expiresAt } = await sessionStore.createSession({
+      subjectType: "admin",
+      subjectId: admin.id,
+      ip: req.ip,
+      userAgent: req.get("user-agent") || "",
+    });
+
     const token = jwt.sign(
-      { id: admin.id, username: admin.username, role, type: "admin" },
+      { id: admin.id, username: admin.username, role, type: "admin", sid },
       env.JWT_SECRET,
       { expiresIn: env.JWT_EXPIRES_IN }
     );
@@ -44,7 +53,7 @@ async function login(req, res, next) {
       httpOnly: true,
       secure: env.IS_PROD,
       sameSite: "strict",
-      maxAge: 8 * 60 * 60 * 1000,
+      maxAge: env.SESSION_IDLE_TIMEOUT_MS,
     });
 
     res.json({
@@ -52,13 +61,23 @@ async function login(req, res, next) {
       username: admin.username,
       fullName: admin.full_name || admin.username,
       role,
+      expiresAt,
+      idleTimeoutMinutes: env.SESSION_IDLE_MINUTES,
     });
   } catch (err) {
     next(err);
   }
 }
 
-function logout(req, res) {
+async function logout(req, res) {
+  try {
+    const { token } = extractAdminToken(req);
+    if (token) {
+      const decoded = jwt.verify(token, env.JWT_SECRET);
+      if (decoded?.sid) await sessionStore.revokeSession(decoded.sid);
+    }
+  } catch {}
+
   res.clearCookie("joc_admin_token", {
     httpOnly: true,
     secure: env.IS_PROD,
@@ -101,7 +120,29 @@ async function changePassword(req, res, next) {
 
     const newHash = await bcrypt.hash(newPassword, 12);
     await db.execute("UPDATE admins SET password_hash = ? WHERE id = ?", [newHash, admin.id]);
-    res.json({ success: true, message: "Password updated successfully" });
+    // Revoke all active sessions on password change for security
+    await sessionStore.revokeSubjectSessions("admin", admin.id);
+
+    // Issue fresh active session so current admin doesn't get stranded mid-action
+    const { sid, expiresAt } = await sessionStore.createSession({
+      subjectType: "admin",
+      subjectId: admin.id,
+      ip: req.ip,
+      userAgent: req.get("user-agent") || "",
+    });
+    const newToken = jwt.sign(
+      { id: admin.id, username: admin.username, role: admin.role || "super_admin", type: "admin", sid },
+      env.JWT_SECRET,
+      { expiresIn: env.JWT_EXPIRES_IN }
+    );
+    res.cookie("joc_admin_token", newToken, {
+      httpOnly: true,
+      secure: env.IS_PROD,
+      sameSite: "strict",
+      maxAge: env.SESSION_IDLE_TIMEOUT_MS,
+    });
+
+    res.json({ success: true, message: "Password updated successfully", token: newToken, expiresAt });
   } catch (err) {
     next(err);
   }
@@ -180,6 +221,9 @@ async function updateStaffStatus(req, res, next) {
       req.body.isActive ? 1 : 0,
       id,
     ]);
+    if (!req.body.isActive) {
+      await sessionStore.revokeSubjectSessions("admin", id);
+    }
     res.json({ success: true, isActive: req.body.isActive });
   } catch (err) {
     next(err);

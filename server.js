@@ -8,9 +8,22 @@ const server = app.listen(env.PORT, () => {
   console.log(`[Server] Janta Optical Center running on port ${env.PORT} (${env.NODE_ENV})`);
 });
 
+// Prevent upstream proxy 502s (Nginx/ALB/Cloudflare keep-alive race)
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+
 // Run idempotent DB migrations in background without crashing the process
 runMigrations().catch((err) => {
   console.error("[DB] Startup migration warning (server still running):", err.message);
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("[Process] Unhandled Rejection:", reason);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("[Process] Uncaught Exception:", err);
+  shutdown("uncaughtException");
 });
 
 async function shutdown(signal) {

@@ -755,12 +755,40 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  const CUST_IDLE_MS = 15 * 60 * 1000;
+  const CUST_ACT_KEY = "cust_last_activity";
+
+  function touchCustActivity() {
+    if (!currentCustomer) return;
+    const now = Date.now();
+    try {
+      const prev = Number(localStorage.getItem(CUST_ACT_KEY) || 0);
+      if (now - prev > 4000) localStorage.setItem(CUST_ACT_KEY, String(now));
+    } catch {}
+  }
+  ["mousemove", "mousedown", "keydown", "touchstart", "scroll", "click"].forEach((ev) => {
+    window.addEventListener(ev, touchCustActivity, { passive: true });
+  });
+  setInterval(async () => {
+    if (!currentCustomer) return;
+    const now = Date.now();
+    const last = Number(localStorage.getItem(CUST_ACT_KEY) || now);
+    if (now - last >= CUST_IDLE_MS) {
+      currentCustomer = null;
+      await fetch("/api/customers/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+      showToast("Signed out after 15 minutes of inactivity.");
+    }
+  }, 15_000);
+
   async function fetchCustomerSession() {
     try {
       const res = await fetch("/api/customers/me", { credentials: "same-origin" });
       if (res.ok) {
         const data = await res.json();
         currentCustomer = data.customer || null;
+        if (currentCustomer) {
+          try { localStorage.setItem(CUST_ACT_KEY, String(Date.now())); } catch {}
+        }
         return currentCustomer;
       }
     } catch {}

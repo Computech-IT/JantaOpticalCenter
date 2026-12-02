@@ -72,6 +72,14 @@ const orderLimiter = rateLimit({
   message: { error: "Too many orders submitted from this IP. Please try again shortly." },
 });
 
+const trackingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many order lookup requests. Please wait 15 minutes and try again." },
+});
+
 module.exports = {
   helmetMiddleware,
   corsMiddleware,
@@ -79,4 +87,5 @@ module.exports = {
   apiLimiter,
   authLimiter,
   orderLimiter,
+  trackingLimiter,
 };

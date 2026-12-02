@@ -17,6 +17,24 @@ async function ensureColumn(table, column, definition) {
   }
 }
 
+async function ensureIndex(table, indexName, mysqlCols, sqliteCols = mysqlCols) {
+  try {
+    if (db.isMysql) {
+      const existing = await db.query(
+        `SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?`,
+        [table, indexName]
+      );
+      if (existing.length === 0) {
+        await db.execute(`CREATE INDEX \`${indexName}\` ON \`${table}\` (${mysqlCols})`);
+      }
+    } else {
+      await db.execute(`CREATE INDEX IF NOT EXISTS ${indexName} ON ${table} (${sqliteCols})`);
+    }
+  } catch (err) {
+    console.warn(`[DB] Index ${indexName} skipped:`, err.message);
+  }
+}
+
 async function runMigrations() {
   if (db.isMysql) {
     await db.execute(`CREATE TABLE IF NOT EXISTS products (
@@ -240,6 +258,44 @@ async function runMigrations() {
       );
     }
   }
+
+  // Server-side Sessions table (supports 15-minute idle expiration & instant revocation)
+  if (db.isMysql) {
+    await db.execute(`CREATE TABLE IF NOT EXISTS sessions (
+      sid VARCHAR(64) PRIMARY KEY,
+      subject_type VARCHAR(16) NOT NULL,
+      subject_id INT NOT NULL,
+      last_activity_at BIGINT NOT NULL,
+      expires_at BIGINT NOT NULL,
+      revoked TINYINT DEFAULT 0,
+      ip VARCHAR(64),
+      user_agent VARCHAR(255),
+      created_at VARCHAR(40)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  } else {
+    await db.execute(`CREATE TABLE IF NOT EXISTS sessions (
+      sid TEXT PRIMARY KEY,
+      subject_type TEXT NOT NULL,
+      subject_id INTEGER NOT NULL,
+      last_activity_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      revoked INTEGER DEFAULT 0,
+      ip TEXT,
+      user_agent TEXT,
+      created_at TEXT
+    )`);
+  }
+
+  // Production B-tree Indexes for fast queries at scale
+  await ensureIndex("products", "idx_products_slug", "slug(191)", "slug");
+  await ensureIndex("products", "idx_products_filter", "category, shape, is_active", "category, shape, is_active");
+  await ensureIndex("orders", "idx_orders_number", "order_number", "order_number");
+  await ensureIndex("orders", "idx_orders_customer", "customer_id, customer_email(191)", "customer_id, customer_email");
+  await ensureIndex("orders", "idx_orders_status_date", "status, created_at(32)", "status, created_at");
+  await ensureIndex("sales", "idx_sales_created_at", "created_at(32)", "created_at");
+  await ensureIndex("prescriptions", "idx_rx_customer", "customer_id", "customer_id");
+  await ensureIndex("sessions", "idx_sessions_subject", "subject_type, subject_id", "subject_type, subject_id");
+  await ensureIndex("sessions", "idx_sessions_expires", "expires_at, revoked", "expires_at, revoked");
 
   console.log("[DB] Migrations verified");
 }

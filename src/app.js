@@ -13,8 +13,9 @@ const db = require("./db");
 
 const app = express();
 
-// Trust reverse proxy (Hostinger / Nginx / Cloudflare) for accurate rate-limiting IP
+// Trust reverse proxy (Hostinger / Nginx / Cloudflare) for accurate rate-limiting IP & secure cookies
 app.set("trust proxy", 1);
+app.disable("x-powered-by");
 
 // Global security, logging & performance middleware
 app.use(requestLogger);

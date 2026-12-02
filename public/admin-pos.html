@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>POS &amp; GST Billing | Janta Optical</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+
+<body>
+  <div class="bg-shape shape-1"></div>
+  <div class="bg-shape shape-2"></div>
+
+  <section class="dashboard dashboard-top-layout">
+    <div id="admin-topbar-host"></div>
+
+    <main class="main-content main-content-full">
+      <div class="content-wrapper">
+        <!-- Mobile / Tablet View Switcher -->
+        <div class="pos-mobile-tabs" id="pos-mobile-tabs">
+          <button type="button" class="pos-mobile-tab-btn active" data-pos-view="catalog">
+            <i class="fa-solid fa-glasses"></i> Frames Catalog
+          </button>
+          <button type="button" class="pos-mobile-tab-btn" data-pos-view="bill">
+            <i class="fa-solid fa-receipt"></i> Current Bill (<span id="pos-mobile-tab-count">0</span>)
+          </button>
+        </div>
+
+        <div class="pos-enterprise-grid mobile-view-catalog" id="pos-enterprise-grid">
+          <!-- Left: Searchable Visual Frame Catalog -->
+          <div class="pos-catalog-pane glass-panel">
+            <div class="pos-catalog-head">
+              <div class="pos-search-box">
+                <i class="fa-solid fa-barcode"></i>
+                <input type="search" id="pos-search-input" placeholder="Search frame, SKU, or scan barcode (Press /)">
+              </div>
+              <div class="pos-cat-pills" id="pos-cat-pills">
+                <button type="button" class="pos-cat-pill active" data-pos-cat="all">All</button>
+                <button type="button" class="pos-cat-pill" data-pos-cat="eyeglasses">Eyeglasses</button>
+                <button type="button" class="pos-cat-pill" data-pos-cat="sunglasses">Sunglasses</button>
+                <button type="button" class="pos-cat-pill" data-pos-cat="blue-cut">Blue-Cut</button>
+                <button type="button" class="pos-cat-pill" data-pos-cat="kids">Kids</button>
+              </div>
+            </div>
+            <div id="pos-product-grid" class="pos-product-grid"></div>
+          </div>
+
+          <!-- Right: Sticky Receipt & GST Payment Terminal -->
+          <form id="pos-billing-form" class="pos-receipt-pane glass-panel">
+            <div class="pos-receipt-header">
+              <div>
+                <h4>Current GST Bill</h4>
+                <small id="pos-bill-count" style="color:var(--text-muted);">0 items</small>
+              </div>
+              <button type="button" id="pos-clear-bill" class="btn-invoice-link" style="background:rgba(239,68,68,0.16);color:#f87171;">Clear</button>
+            </div>
+
+            <div class="form-row" style="margin-top:0.75rem;">
+              <div class="input-group" style="margin-bottom:0.65rem;">
+                <label for="pos-cust-name">Customer Name *</label>
+                <input type="text" id="pos-cust-name" placeholder="Customer Name" required minlength="2">
+              </div>
+              <div class="input-group" style="margin-bottom:0.65rem;">
+                <label for="pos-cust-phone">Phone</label>
+                <input type="tel" id="pos-cust-phone" placeholder="+91 98765 43210">
+              </div>
+            </div>
+
+            <div id="pos-items-list" class="pos-items-list">
+              <p style="color:var(--text-muted);font-size:0.85rem;text-align:center;padding:1.25rem 0;">Tap any frame to add it to the bill.</p>
+            </div>
+
+            <button type="button" id="pos-rx-toggle" class="pos-rx-toggle">
+              <span><i class="fa-solid fa-eye"></i> Add Eye Power (OD / OS)</span>
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <div id="pos-rx-panel" class="hidden" style="margin-top:0.5rem;">
+              <div class="form-row">
+                <div class="input-group" style="margin-bottom:0.5rem;">
+                  <label for="pos-od">Right Eye (OD)</label>
+                  <input type="text" id="pos-od" placeholder="e.g. -1.25 / -0.50">
+                </div>
+                <div class="input-group" style="margin-bottom:0.5rem;">
+                  <label for="pos-os">Left Eye (OS)</label>
+                  <input type="text" id="pos-os" placeholder="e.g. -1.50 / -0.25">
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:0.75rem;">
+              <label style="font-size:0.78rem;color:var(--text-muted);display:block;margin-bottom:0.4rem;">Payment Method</label>
+              <input type="hidden" id="pos-payment" value="cash">
+              <div class="pos-pay-pills" id="pos-pay-pills">
+                <button type="button" class="pos-pay-pill active" data-pos-pay="cash"><i class="fa-solid fa-money-bill-wave"></i> Cash</button>
+                <button type="button" class="pos-pay-pill" data-pos-pay="upi"><i class="fa-solid fa-qrcode"></i> UPI</button>
+                <button type="button" class="pos-pay-pill" data-pos-pay="card"><i class="fa-solid fa-credit-card"></i> Card</button>
+              </div>
+            </div>
+
+            <div class="form-row" style="margin-top:0.75rem;">
+              <div class="input-group" style="margin-bottom:0.5rem;">
+                <label for="pos-discount">Discount (₹)</label>
+                <input type="number" id="pos-discount" min="0" value="0">
+              </div>
+              <div class="input-group" style="margin-bottom:0.5rem;">
+                <label for="pos-notes">Notes / Customer GSTIN</label>
+                <input type="text" id="pos-notes" placeholder="Fitting / pickup / GSTIN">
+              </div>
+            </div>
+
+            <div class="pos-total-box">
+              <div><span>Subtotal</span><strong id="pos-subtotal">₹0</strong></div>
+              <div><span>Discount</span><strong id="pos-discount-display">₹0</strong></div>
+              <div class="pos-gst-rows">
+                <div><span>Taxable Value (Excl. 12% GST)</span><span id="pos-taxable">₹0</span></div>
+                <div><span>CGST (6%)</span><span id="pos-cgst">₹0</span></div>
+                <div><span>SGST (6%)</span><span id="pos-sgst">₹0</span></div>
+              </div>
+              <div class="pos-grand"><span>Payable (Incl. 12% GST)</span><strong id="pos-total">₹0</strong></div>
+            </div>
+
+            <button type="submit" id="pos-charge-btn" class="btn-primary" style="width:100%;margin-top:0.85rem;padding:0.9rem;">
+              <i class="fa-solid fa-print"></i> Charge &amp; Print GST Invoice
+            </button>
+          </form>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- Mobile Sticky Bottom Checkout Bar -->
+  <div id="pos-mobile-sticky-bar" class="pos-mobile-sticky-bar hidden">
+    <div>
+      <div style="font-size:0.75rem;opacity:0.9;" id="pos-sticky-count">0 items in bill</div>
+      <strong style="font-size:1.05rem;" id="pos-sticky-total">₹0</strong>
+    </div>
+    <button type="button" id="pos-sticky-review-btn" class="btn-secondary" style="background:#fff;color:#4f46e5;font-weight:700;padding:0.55rem 0.9rem;border-radius:10px;">
+      Review &amp; Charge <i class="fa-solid fa-arrow-right"></i>
+    </button>
+  </div>
+
+  <script src="js/admin-shell.js"></script>
+  <script src="js/admin-pos.js"></script>
+</body>
+
+</html>

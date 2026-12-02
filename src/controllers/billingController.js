@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const db = require("../db");
 const { LENS_PACKAGES } = require("../schemas/validation");
+const { productCache } = require("../utils/cache");
 
 function generateInvoiceNumber() {
   const d = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -13,84 +14,94 @@ async function createSale(req, res, next) {
     const { customerName, customerPhone, items, discount, paymentMethod, prescription, notes } =
       req.body;
 
-    let subtotal = 0;
-    const billedItems = [];
+    const saleOutcome = await db.withTransaction(async (tx) => {
+      let subtotal = 0;
+      const billedItems = [];
 
-    for (const item of items) {
-      let unitFramePrice = Number(item.unitPrice || 0);
-      let productName = item.name || "Custom Eyewear";
+      for (const item of items) {
+        let unitFramePrice = Number(item.unitPrice || 0);
+        let productName = item.name || "Custom Eyewear";
 
-      if (item.productId) {
-        const prod = await db.getOne("SELECT id, name, price, stock FROM products WHERE id = ?", [
-          item.productId,
-        ]);
-        if (!prod) {
-          return res.status(400).json({ error: `Product ID ${item.productId} not found.` });
+        if (item.productId) {
+          const prod = await tx.getOne("SELECT id, name, price, stock FROM products WHERE id = ?", [
+            item.productId,
+          ]);
+          if (!prod) {
+            const err = new Error(`Product ID ${item.productId} not found.`);
+            err.statusCode = 400;
+            throw err;
+          }
+          unitFramePrice = Number(prod.price);
+          productName = prod.name;
+
+          // Atomic stock decrement safe under concurrent POS requests
+          const stockSql = db.isMysql
+            ? "UPDATE products SET stock = GREATEST(0, COALESCE(stock, 0) - ?) WHERE id = ?"
+            : "UPDATE products SET stock = MAX(0, COALESCE(stock, 0) - ?) WHERE id = ?";
+          await tx.execute(stockSql, [item.qty, prod.id]);
         }
-        unitFramePrice = Number(prod.price);
-        productName = prod.name;
 
-        // Decrement stock safely if tracked
-        const newStock = Math.max(0, Number(prod.stock ?? 0) - item.qty);
-        await db.execute("UPDATE products SET stock = ? WHERE id = ?", [newStock, prod.id]);
+        const lens = LENS_PACKAGES[item.lensPackage || "frame_only"] || LENS_PACKAGES.frame_only;
+        const unitPrice = unitFramePrice + lens.price;
+        const lineTotal = unitPrice * item.qty;
+        subtotal += lineTotal;
+
+        billedItems.push({
+          productId: item.productId || null,
+          name: productName,
+          framePrice: unitFramePrice,
+          lensPackage: item.lensPackage || "frame_only",
+          lensLabel: lens.label,
+          lensPrice: lens.price,
+          unitPrice,
+          qty: item.qty,
+          lineTotal,
+        });
       }
 
-      const lens = LENS_PACKAGES[item.lensPackage || "frame_only"] || LENS_PACKAGES.frame_only;
-      const unitPrice = unitFramePrice + lens.price;
-      const lineTotal = unitPrice * item.qty;
-      subtotal += lineTotal;
+      const safeDiscount = Math.min(subtotal, Math.max(0, Number(discount || 0)));
+      const total = Math.max(0, subtotal - safeDiscount);
+      const invoiceNumber = generateInvoiceNumber();
+      const now = new Date().toISOString();
 
-      billedItems.push({
-        productId: item.productId || null,
-        name: productName,
-        framePrice: unitFramePrice,
-        lensPackage: item.lensPackage || "frame_only",
-        lensLabel: lens.label,
-        lensPrice: lens.price,
-        unitPrice,
-        qty: item.qty,
-        lineTotal,
-      });
-    }
+      const result = await tx.execute(
+        `INSERT INTO sales (invoice_number, customer_name, customer_phone, items_json, prescription_json, subtotal, discount, total, payment_method, notes, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          invoiceNumber,
+          customerName,
+          customerPhone || "",
+          JSON.stringify(billedItems),
+          prescription ? JSON.stringify(prescription) : null,
+          subtotal,
+          safeDiscount,
+          total,
+          paymentMethod || "cash",
+          notes || "",
+          req.user?.username || "staff",
+          now,
+          now,
+        ]
+      );
 
-    const safeDiscount = Math.min(subtotal, Math.max(0, Number(discount || 0)));
-    const total = Math.max(0, subtotal - safeDiscount);
-    const invoiceNumber = generateInvoiceNumber();
-    const now = new Date().toISOString();
-
-    const result = await db.execute(
-      `INSERT INTO sales (invoice_number, customer_name, customer_phone, items_json, prescription_json, subtotal, discount, total, payment_method, notes, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
+      return {
+        success: true,
+        id: result.insertId,
         invoiceNumber,
         customerName,
-        customerPhone || "",
-        JSON.stringify(billedItems),
-        prescription ? JSON.stringify(prescription) : null,
+        customerPhone: customerPhone || "",
+        items: billedItems,
         subtotal,
-        safeDiscount,
+        discount: safeDiscount,
         total,
-        paymentMethod || "cash",
-        notes || "",
-        req.user?.username || "staff",
-        now,
-        now,
-      ]
-    );
-
-    res.status(201).json({
-      success: true,
-      id: result.insertId,
-      invoiceNumber,
-      customerName,
-      customerPhone: customerPhone || "",
-      items: billedItems,
-      subtotal,
-      discount: safeDiscount,
-      total,
-      paymentMethod: paymentMethod || "cash",
-      createdAt: now,
+        paymentMethod: paymentMethod || "cash",
+        createdAt: now,
+      };
     });
+
+    // Invalidate catalog cache immediately after stock change
+    productCache.clear();
+    res.status(201).json(saleOutcome);
   } catch (err) {
     next(err);
   }

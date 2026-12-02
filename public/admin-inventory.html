@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Inventory &amp; Stock | Janta Optical</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+
+<body>
+  <div class="bg-shape shape-1"></div>
+  <div class="bg-shape shape-2"></div>
+
+  <section class="dashboard dashboard-top-layout">
+    <div id="admin-topbar-host"></div>
+
+    <main class="main-content main-content-full">
+      <div class="content-wrapper">
+        <div class="staff-page-header">
+          <div class="section-title" style="margin-bottom: 0;">
+            <h3>Inventory &amp; Stock Control</h3>
+            <p>Manage eyewear SKUs, stock quantities, pricing, and product images.</p>
+          </div>
+          <button class="btn-primary" id="open-add-modal-btn">
+            <i class="fa-solid fa-plus"></i> <span>New Product</span>
+          </button>
+        </div>
+
+        <!-- Inventory KPI Strip -->
+        <div class="inv-kpi-strip">
+          <div class="staff-kpi-chip glass-panel">
+            <span>Total SKUs</span>
+            <strong id="inv-kpi-skus">0</strong>
+          </div>
+          <div class="staff-kpi-chip glass-panel">
+            <span>Total Units</span>
+            <strong id="inv-kpi-units" style="color:#34d399;">0</strong>
+          </div>
+          <div class="staff-kpi-chip glass-panel">
+            <span>Low Stock (&le;5)</span>
+            <strong id="inv-kpi-low" style="color:#fbbf24;">0</strong>
+          </div>
+          <div class="staff-kpi-chip glass-panel">
+            <span>Out of Stock</span>
+            <strong id="inv-kpi-out" style="color:#f87171;">0</strong>
+          </div>
+          <div class="staff-kpi-chip glass-panel">
+            <span>Stock Value</span>
+            <strong id="inv-kpi-value" style="color:#a5b4fc;">₹0</strong>
+          </div>
+        </div>
+
+        <!-- Search & Filter Toolbar -->
+        <div class="inv-toolbar glass-panel">
+          <div class="inv-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" id="inv-search-input" placeholder="Search frame name or SKU...">
+          </div>
+          <select id="inv-category-filter" class="report-select">
+            <option value="all">All Categories</option>
+            <option value="eyeglasses">Eyeglasses</option>
+            <option value="sunglasses">Sunglasses</option>
+            <option value="blue-cut">Blue-Cut</option>
+            <option value="kids">Kids</option>
+            <option value="accessories">Accessories</option>
+          </select>
+          <select id="inv-stock-filter" class="report-select">
+            <option value="all">All Stock Levels</option>
+            <option value="in">In Stock (&gt;5)</option>
+            <option value="low">Low Stock (1–5)</option>
+            <option value="out">Out of Stock (0)</option>
+          </select>
+        </div>
+
+        <div class="products-grid" id="products-grid"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- Product Modal -->
+  <div id="product-modal" class="modal-overlay hidden">
+    <div class="modal-content glass-panel">
+      <div class="modal-header">
+        <h3 id="modal-title">Add New Product</h3>
+        <button type="button" class="icon-btn close-modal"><i class="fa-solid fa-times"></i></button>
+      </div>
+
+      <form id="product-form" enctype="multipart/form-data">
+        <input type="hidden" id="product-id">
+
+        <div class="form-row">
+          <div class="input-group">
+            <label for="product-name">Product Name</label>
+            <input type="text" id="product-name" required placeholder="e.g. Classic Aviators">
+          </div>
+          <div class="input-group">
+            <label for="product-price">Price (₹)</label>
+            <input type="number" id="product-price" required min="0" placeholder="e.g. 1500">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="input-group">
+            <label for="product-category">Category</label>
+            <select id="product-category">
+              <option value="eyeglasses">Eyeglasses</option>
+              <option value="sunglasses">Sunglasses</option>
+              <option value="blue-cut">Blue-Cut</option>
+              <option value="kids">Kids</option>
+              <option value="accessories">Accessories</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label for="product-shape">Frame Shape</label>
+            <select id="product-shape">
+              <option value="wayfarer">Wayfarer</option>
+              <option value="aviator">Aviator</option>
+              <option value="cat-eye">Cat-Eye</option>
+              <option value="round">Round</option>
+              <option value="square">Square</option>
+              <option value="rimless">Rimless</option>
+              <option value="geometric">Geometric</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="input-group">
+            <label for="product-gender">Gender</label>
+            <select id="product-gender">
+              <option value="unisex">Unisex</option>
+              <option value="men">Men</option>
+              <option value="women">Women</option>
+              <option value="kids">Kids</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label for="product-stock">Stock Quantity</label>
+            <input type="number" id="product-stock" min="0" value="25">
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="product-desc">Description</label>
+          <textarea id="product-desc" rows="3" placeholder="Enter a rich description..."></textarea>
+        </div>
+
+        <div class="input-group">
+          <label>Upload Images</label>
+          <div class="upload-zone" id="upload-zone">
+            <i class="fa-solid fa-cloud-upload-alt fa-2x"></i>
+            <p>Click to Upload Product Images</p>
+          </div>
+          <input type="file" id="product-images-input" multiple accept="image/*" class="file-input-hidden">
+          <div id="image-preview-container" class="preview-container"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary close-modal">Cancel</button>
+          <button type="submit" class="btn-primary" id="save-product-btn">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/admin-shell.js"></script>
+  <script src="js/admin-inventory.js"></script>
+</body>
+
+</html>

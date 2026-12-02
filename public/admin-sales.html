@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Sales Reports &amp; GST Ledger | Janta Optical</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+
+<body>
+  <div class="bg-shape shape-1"></div>
+  <div class="bg-shape shape-2"></div>
+
+  <section class="dashboard dashboard-top-layout">
+    <div id="admin-topbar-host"></div>
+
+    <main class="main-content main-content-full">
+      <div class="content-wrapper">
+        <div class="staff-page-header">
+          <div class="section-title" style="margin-bottom:0;">
+            <h3>Sales Reports &amp; GST Ledger</h3>
+            <p>Filter store bills, inspect GST breakdown, edit, delete, export CSV, or print tax invoices.</p>
+          </div>
+          <div class="reports-toolbar">
+            <select id="report-days-filter" class="report-select">
+              <option value="1">Today (24h)</option>
+              <option value="7">Last 7 Days</option>
+              <option value="14">Last 14 Days</option>
+              <option value="30" selected>Last 30 Days</option>
+              <option value="90" class="super-only-opt hidden">Last 90 Days</option>
+              <option value="365" class="super-only-opt hidden">Last 365 Days</option>
+            </select>
+            <input type="search" id="report-search-input" class="report-search" placeholder="Search invoice #, name, phone...">
+            <button type="button" id="export-gst-csv-btn" class="btn-csv-export">
+              <i class="fa-solid fa-file-csv"></i> <span>Export GST CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="inv-kpi-strip">
+          <div class="staff-kpi-chip glass-panel">
+            <span>Bills Count</span>
+            <strong id="report-count">0</strong>
+          </div>
+          <div class="staff-kpi-chip glass-panel">
+            <span>Total Sales</span>
+            <strong id="report-revenue" style="color:#34d399;">₹0</strong>
+          </div>
+          <div class="staff-kpi-chip glass-panel">
+            <span>Taxable Value</span>
+            <strong id="report-taxable" style="color:#a5b4fc;">₹0</strong>
+          </div>
+          <div class="staff-kpi-chip glass-panel">
+            <span>GST (12%)</span>
+            <strong id="report-gst" style="color:#fbbf24;">₹0</strong>
+          </div>
+        </div>
+
+        <div class="orders-table-container glass-panel" style="padding: 1.25rem;">
+          <div class="desktop-table-wrap" style="overflow-x:auto;">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Customer</th>
+                  <th>Items</th>
+                  <th>Payment</th>
+                  <th>Total (Incl. GST)</th>
+                  <th>Date</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="reports-list"></tbody>
+            </table>
+          </div>
+          <div id="reports-mobile-list" class="mobile-cards-list"></div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- Edit Sale Modal -->
+  <div id="edit-sale-modal" class="modal-overlay hidden">
+    <div class="modal-content glass-panel" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3>Edit Sales Record</h3>
+        <button type="button" class="icon-btn close-sale-modal"><i class="fa-solid fa-times"></i></button>
+      </div>
+      <form id="edit-sale-form">
+        <input type="hidden" id="edit-sale-id">
+        <div class="input-group">
+          <label for="edit-sale-name">Customer Name</label>
+          <input type="text" id="edit-sale-name" required minlength="2">
+        </div>
+        <div class="form-row">
+          <div class="input-group">
+            <label for="edit-sale-phone">Phone</label>
+            <input type="tel" id="edit-sale-phone">
+          </div>
+          <div class="input-group">
+            <label for="edit-sale-payment">Payment Method</label>
+            <select id="edit-sale-payment">
+              <option value="cash">Cash</option>
+              <option value="upi">UPI</option>
+              <option value="card">Card</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="input-group">
+            <label for="edit-sale-discount">Discount (₹)</label>
+            <input type="number" id="edit-sale-discount" min="0">
+          </div>
+          <div class="input-group">
+            <label for="edit-sale-notes">Notes</label>
+            <input type="text" id="edit-sale-notes">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary close-sale-modal">Cancel</button>
+          <button type="submit" class="btn-primary">Update Sale</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/admin-shell.js"></script>
+  <script src="js/admin-sales.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Security &amp; Account | Janta Optical</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+
+<body>
+  <div class="bg-shape shape-1"></div>
+  <div class="bg-shape shape-2"></div>
+
+  <section class="dashboard dashboard-top-layout">
+    <div id="admin-topbar-host"></div>
+
+    <main class="main-content main-content-full">
+      <div class="content-wrapper">
+        <div class="section-title">
+          <h3>Security &amp; Preferences</h3>
+          <p>Manage your administrative credentials, theme, and active session.</p>
+        </div>
+
+        <div class="settings-grid">
+          <div class="settings-card glass-panel">
+            <h4><i class="fa-solid fa-key" style="color:var(--primary-color);margin-right:8px;"></i>Update Password</h4>
+            <p class="text-muted" style="font-size:0.85rem;margin-top:4px;">Change your portal login password</p>
+            <form id="change-password-form" style="margin-top: 1.25rem;">
+              <div class="input-group">
+                <label for="current-password">Current Password</label>
+                <input type="password" id="current-password" required autocomplete="current-password">
+              </div>
+              <div class="input-group">
+                <label for="new-password">New Password (min 8 chars)</label>
+                <input type="password" id="new-password" required minlength="8" autocomplete="new-password">
+              </div>
+              <button type="submit" class="btn-primary" style="width: 100%;">Update Password</button>
+            </form>
+          </div>
+
+          <div class="settings-card glass-panel">
+            <h4><i class="fa-solid fa-user-shield" style="color:#34d399;margin-right:8px;"></i>Session &amp; Appearance</h4>
+            <p class="text-muted" style="font-size:0.85rem;margin-top:4px;">Current signed-in operator details</p>
+
+            <div style="margin-top:1.25rem;display:flex;flex-direction:column;gap:0.85rem;">
+              <div class="pos-total-box" style="margin-top:0;">
+                <div><span>Account</span><strong id="sec-account-name">—</strong></div>
+                <div><span>Role</span><strong id="sec-account-role">—</strong></div>
+              </div>
+
+              <button type="button" id="sec-theme-btn" class="btn-secondary" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;">
+                <i class="fa-solid fa-circle-half-stroke"></i> Switch Light / Dark Theme
+              </button>
+
+              <button type="button" id="sec-logout-btn" class="btn-danger-outline" style="width:100%;padding:0.75rem;border-radius:10px;font-weight:600;">
+                <i class="fa-solid fa-right-from-bracket"></i> Sign Out of Portal
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <script src="js/admin-shell.js"></script>
+  <script src="js/admin-security.js"></script>
+</body>
+
+</html>

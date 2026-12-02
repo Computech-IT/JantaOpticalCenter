@@ -29,12 +29,16 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
   .map((o) => o.trim())
   .filter(Boolean);
 
+const sessionIdleMinutes = Math.max(1, parseInt(process.env.SESSION_IDLE_MINUTES || "15", 10) || 15);
+
 module.exports = {
   NODE_ENV,
   IS_PROD,
   PORT: parseInt(process.env.PORT || "3000", 10),
   JWT_SECRET: jwtSecret,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "8h",
+  SESSION_IDLE_MINUTES: sessionIdleMinutes,
+  SESSION_IDLE_TIMEOUT_MS: sessionIdleMinutes * 60 * 1000,
   ALLOWED_ORIGINS: allowedOrigins,
   DB: {
     HOST: process.env.DB_HOST || "",

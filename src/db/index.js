@@ -17,10 +17,14 @@ function initDb() {
       password: env.DB.PASSWORD,
       database: env.DB.NAME,
       waitForConnections: true,
-      connectionLimit: 10,
+      connectionLimit: parseInt(process.env.DB_POOL_SIZE || "15", 10),
+      maxIdle: 10,
+      idleTimeout: 60000,
       queueLimit: 0,
+      connectTimeout: 10000,
       enableKeepAlive: true,
       keepAliveInitialDelay: 10000,
+      charset: "utf8mb4",
     });
     console.log("[DB] MySQL connection pool initialized");
   } else {
@@ -32,7 +36,9 @@ function initDb() {
       if (err) {
         console.error("[DB] SQLite connection error:", err);
       } else {
+        sqliteDb.configure("busyTimeout", 5000);
         sqliteDb.run("PRAGMA journal_mode = WAL;");
+        sqliteDb.run("PRAGMA synchronous = NORMAL;");
         sqliteDb.run("PRAGMA foreign_keys = ON;");
         console.log("[DB] Connected to SQLite (WAL mode)");
       }
@@ -42,17 +48,34 @@ function initDb() {
 
 initDb();
 
-async function query(sql, params = []) {
-  if (isMysql) {
-    const [rows] = await pool.execute(sql, params);
-    return rows;
-  }
-  return new Promise((resolve, reject) => {
-    sqliteDb.all(sql, params, (err, rows) => {
-      if (err) reject(err);
-      else resolve(rows || []);
+function runOnConn(conn, isExec = false) {
+  return async (sql, params = []) => {
+    if (isMysql) {
+      const [res] = params.length === 0 ? await conn.query(sql) : await conn.execute(sql, params);
+      if (isExec) {
+        return { insertId: res.insertId, affectedRows: res.affectedRows };
+      }
+      return res;
+    }
+    if (isExec) {
+      return new Promise((resolve, reject) => {
+        sqliteDb.run(sql, params, function (err) {
+          if (err) reject(err);
+          else resolve({ insertId: this.lastID, affectedRows: this.changes });
+        });
+      });
+    }
+    return new Promise((resolve, reject) => {
+      sqliteDb.all(sql, params, (err, rows) => {
+        if (err) reject(err);
+        else resolve(rows || []);
+      });
     });
-  });
+  };
+}
+
+async function query(sql, params = []) {
+  return runOnConn(pool, false)(sql, params);
 }
 
 async function getOne(sql, params = []) {
@@ -61,24 +84,52 @@ async function getOne(sql, params = []) {
 }
 
 async function execute(sql, params = []) {
+  return runOnConn(pool, true)(sql, params);
+}
+
+// Serialize SQLite transactions cleanly to avoid interleaved BEGIN/COMMIT conflicts
+let sqliteTxChain = Promise.resolve();
+
+async function withTransaction(fn) {
   if (isMysql) {
-    // Use pool.query for DDL/parameterless statements (e.g. CREATE/ALTER TABLE) to avoid ER_UNSUPPORTED_PS on MariaDB/MySQL
-    const [result] = params.length === 0 ? await pool.query(sql) : await pool.execute(sql, params);
-    return {
-      insertId: result.insertId,
-      affectedRows: result.affectedRows,
-    };
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const tx = {
+        query: runOnConn(conn, false),
+        getOne: async (sql, params = []) => {
+          const rows = await runOnConn(conn, false)(sql, params);
+          return rows[0] || null;
+        },
+        execute: runOnConn(conn, true),
+      };
+      const result = await fn(tx);
+      await conn.commit();
+      return result;
+    } catch (err) {
+      await conn.rollback().catch(() => {});
+      throw err;
+    } finally {
+      conn.release();
+    }
   }
-  return new Promise((resolve, reject) => {
-    sqliteDb.run(sql, params, function (err) {
-      if (err) reject(err);
-      else
-        resolve({
-          insertId: this.lastID,
-          affectedRows: this.changes,
-        });
-    });
-  });
+
+  const runTx = async () => {
+    await execute("BEGIN IMMEDIATE");
+    try {
+      const tx = { query, getOne, execute };
+      const result = await fn(tx);
+      await execute("COMMIT");
+      return result;
+    } catch (err) {
+      await execute("ROLLBACK").catch(() => {});
+      throw err;
+    }
+  };
+
+  const p = sqliteTxChain.then(runTx, runTx);
+  sqliteTxChain = p.catch(() => {});
+  return p;
 }
 
 async function healthCheck() {
@@ -103,6 +154,7 @@ module.exports = {
   query,
   getOne,
   execute,
+  withTransaction,
   healthCheck,
   close,
 };

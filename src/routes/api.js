@@ -4,7 +4,7 @@ const router = express.Router();
 const db = require("../db");
 const { verifyToken, requireRole } = require("../middleware/auth");
 const { verifyCustomer, optionalCustomer } = require("../middleware/customerAuth");
-const { authLimiter, orderLimiter } = require("../middleware/security");
+const { authLimiter, orderLimiter, trackingLimiter } = require("../middleware/security");
 const { validate } = require("../middleware/validate");
 const {
   upload,
@@ -82,8 +82,8 @@ router.post(
   validate(createOrderSchema),
   orderCtrl.createOrder
 );
-router.get("/orders/track", orderCtrl.trackOrder);
-router.get("/orders/:orderNumber/invoice", orderCtrl.getOrderInvoice);
+router.get("/orders/track", trackingLimiter, orderCtrl.trackOrder);
+router.get("/orders/:orderNumber/invoice", trackingLimiter, orderCtrl.getOrderInvoice);
 
 // Payment Gateway (Razorpay)
 router.get("/payments/config", paymentCtrl.getPaymentConfig);
@@ -94,6 +94,7 @@ router.post("/payments/razorpay/verify", validate(razorpayVerifySchema), payment
 router.post("/customers/register", authLimiter, validate(customerRegisterSchema), customerCtrl.register);
 router.post("/customers/login", authLimiter, validate(customerLoginSchema), customerCtrl.login);
 router.post("/customers/logout", customerCtrl.logout);
+router.post("/customers/session/ping", verifyCustomer, (req, res) => res.json({ ok: true }));
 router.get("/customers/me", verifyCustomer, customerCtrl.getProfile);
 router.get("/customers/orders", verifyCustomer, customerCtrl.getMyOrders);
 router.post("/customers/orders/:orderNumber/cancel", verifyCustomer, customerCtrl.cancelMyOrder);
@@ -109,9 +110,11 @@ router.post("/admin/login", authLimiter, validate(loginSchema), adminCtrl.login)
 router.post("/admin/logout", adminCtrl.logout);
 
 // Protected Admin Routes
+router.post("/admin/session/ping", verifyToken, (req, res) => res.json({ ok: true }));
 router.get("/admin/me", verifyToken, adminCtrl.getMe);
 router.post(
   "/admin/change-password",
+  authLimiter,
   verifyToken,
   validate(changePasswordSchema),
   adminCtrl.changePassword

@@ -2,13 +2,17 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const db = require("../db");
 const env = require("../config/env");
+const { extractCustomerToken } = require("../middleware/customerAuth");
+const sessionStore = require("../services/sessionStore");
+
+const DUMMY_BCRYPT_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8lM7A8e2t3p8sR6m5eF0g2y1z9K8xS";
 
 function setCustomerCookie(res, token) {
   res.cookie("joc_customer_token", token, {
     httpOnly: true,
     secure: env.IS_PROD,
-    sameSite: "strict",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    sameSite: "lax",
+    maxAge: env.SESSION_IDLE_TIMEOUT_MS,
   });
 }
 
@@ -30,14 +34,25 @@ async function register(req, res, next) {
     );
 
     const customer = { id: result.insertId, name, email: normalizedEmail, phone: phone || "" };
+    const { sid, expiresAt } = await sessionStore.createSession({
+      subjectType: "customer",
+      subjectId: customer.id,
+      ip: req.ip,
+      userAgent: req.get("user-agent") || "",
+    });
     const token = jwt.sign(
-      { id: customer.id, email: customer.email, name: customer.name, role: "customer" },
+      { id: customer.id, email: customer.email, name: customer.name, role: "customer", sid },
       env.JWT_SECRET,
-      { expiresIn: "7d" }
+      { expiresIn: env.JWT_EXPIRES_IN }
     );
 
     setCustomerCookie(res, token);
-    res.status(201).json({ customer, token });
+    res.status(201).json({
+      customer,
+      token,
+      expiresAt,
+      idleTimeoutMinutes: env.SESSION_IDLE_MINUTES,
+    });
   } catch (err) {
     next(err);
   }
@@ -49,6 +64,7 @@ async function login(req, res, next) {
     const normalizedEmail = email.toLowerCase();
     const customer = await db.getOne("SELECT * FROM customers WHERE email = ?", [normalizedEmail]);
     if (!customer) {
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
       return res.status(401).json({ error: "Invalid email or password" });
     }
 
@@ -57,10 +73,16 @@ async function login(req, res, next) {
       return res.status(401).json({ error: "Invalid email or password" });
     }
 
+    const { sid, expiresAt } = await sessionStore.createSession({
+      subjectType: "customer",
+      subjectId: customer.id,
+      ip: req.ip,
+      userAgent: req.get("user-agent") || "",
+    });
     const token = jwt.sign(
-      { id: customer.id, email: customer.email, name: customer.name, role: "customer" },
+      { id: customer.id, email: customer.email, name: customer.name, role: "customer", sid },
       env.JWT_SECRET,
-      { expiresIn: "7d" }
+      { expiresIn: env.JWT_EXPIRES_IN }
     );
 
     setCustomerCookie(res, token);
@@ -72,17 +94,26 @@ async function login(req, res, next) {
         phone: customer.phone || "",
       },
       token,
+      expiresAt,
+      idleTimeoutMinutes: env.SESSION_IDLE_MINUTES,
     });
   } catch (err) {
     next(err);
   }
 }
 
-function logout(req, res) {
+async function logout(req, res) {
+  try {
+    const { token } = extractCustomerToken(req);
+    if (token) {
+      const decoded = jwt.verify(token, env.JWT_SECRET);
+      if (decoded?.sid) await sessionStore.revokeSession(decoded.sid);
+    }
+  } catch {}
   res.clearCookie("joc_customer_token", {
     httpOnly: true,
     secure: env.IS_PROD,
-    sameSite: "strict",
+    sameSite: "lax",
   });
   res.json({ success: true });
 }
