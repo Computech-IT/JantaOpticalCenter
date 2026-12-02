@@ -62,7 +62,8 @@ async function getOne(sql, params = []) {
 
 async function execute(sql, params = []) {
   if (isMysql) {
-    const [result] = await pool.execute(sql, params);
+    // Use pool.query for DDL/parameterless statements (e.g. CREATE/ALTER TABLE) to avoid ER_UNSUPPORTED_PS on MariaDB/MySQL
+    const [result] = params.length === 0 ? await pool.query(sql) : await pool.execute(sql, params);
     return {
       insertId: result.insertId,
       affectedRows: result.affectedRows,
