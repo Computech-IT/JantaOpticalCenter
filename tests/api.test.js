@@ -471,5 +471,16 @@ describe("Janta Optical Centre Enterprise API", () => {
       headers: { Authorization: `Bearer ${mgrToken}` },
     });
     assert.equal(delRes.status, 200);
+
+    // 7. CORS allows same-origin requests and blocks untrusted foreign origins
+    const sameOriginRes = await request("/api/products", {
+      headers: { Origin: baseUrl },
+    });
+    assert.equal(sameOriginRes.status, 200);
+
+    const foreignOriginRes = await request("/api/products", {
+      headers: { Origin: "https://evil.example.com" },
+    });
+    assert.equal(foreignOriginRes.status, 403);
   });
 });

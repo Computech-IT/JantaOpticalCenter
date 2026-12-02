@@ -22,21 +22,29 @@ const helmetMiddleware = helmet({
   crossOriginEmbedderPolicy: false,
 });
 
-const corsMiddleware = cors({
-  origin(origin, callback) {
-    // Allow same-origin / server-to-server / curl requests without Origin header
-    if (!origin) return callback(null, true);
-    if (!env.IS_PROD && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-      return callback(null, true);
-    }
-    if (env.ALLOWED_ORIGINS.includes(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error("CORS policy: Origin not allowed"), false);
-  },
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
+const corsMiddleware = cors((req, callback) => {
+  const origin = req.headers.origin;
+  const host = req.get("host");
+  const isSameOrigin =
+    Boolean(origin && host) &&
+    (origin === `https://${host}` || origin === `http://${host}`);
+
+  const isLocalDev =
+    !env.IS_PROD &&
+    Boolean(origin) &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+
+  const isAllowed = !origin || isSameOrigin || isLocalDev || env.ALLOWED_ORIGINS.includes(origin);
+
+  if (isAllowed) {
+    return callback(null, {
+      origin: true,
+      credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+    });
+  }
+  return callback(new Error("CORS policy: Origin not allowed"), { origin: false });
 });
 
 const apiLimiter = rateLimit({
