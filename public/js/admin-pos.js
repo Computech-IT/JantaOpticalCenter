@@ -308,6 +308,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (mobileTabCount) mobileTabCount.textContent = String(totalItems);
     if (stickyCount) stickyCount.textContent = `${totalItems} item${totalItems === 1 ? "" : "s"} in bill`;
     if (stickyTotal) stickyTotal.textContent = `₹${total.toLocaleString("en-IN")}`;
+    const headerPayable = document.getElementById("pos-header-payable");
+    if (headerPayable) headerPayable.textContent = `Payable: ₹${total.toLocaleString("en-IN")}`;
 
     document.getElementById("pos-subtotal").textContent = `₹${subtotal.toLocaleString("en-IN")}`;
     document.getElementById("pos-discount-display").textContent = `-₹${safeDisc.toLocaleString("en-IN")}`;

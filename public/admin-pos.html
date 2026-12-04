@@ -56,7 +56,10 @@
           <form id="pos-billing-form" class="pos-receipt-pane glass-panel">
             <div class="pos-receipt-header">
               <div>
-                <h4>Current GST Bill</h4>
+                <div class="pos-receipt-title-row">
+                  <h4>Current GST Bill</h4>
+                  <span id="pos-header-payable" class="pos-header-payable" title="Current Payable Amount">Payable: ₹0</span>
+                </div>
                 <small id="pos-bill-count" style="color:var(--text-muted);">0 items</small>
               </div>
               <button type="button" id="pos-clear-bill" class="btn-invoice-link"
