@@ -29,6 +29,7 @@ const productBodySchema = z.object({
   frame_material: z.string().trim().max(64).optional().default("Acetate"),
   frame_size: z.enum(["Small", "Medium", "Large"]).optional().default("Medium"),
   stock: z.coerce.number().int().min(0).max(10000).optional().default(25),
+  barcode: z.string().trim().max(64).optional().default(""),
   gst_rate: z.preprocess(
     (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
     z.number().min(0).max(28).nullable().optional().default(null)

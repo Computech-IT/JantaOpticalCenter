@@ -828,5 +828,30 @@ describe("Janta Optical Eye Care Enterprise API", () => {
     });
     assert.equal(delRes.status, 200);
     assert.equal(fs.readdirSync(uploadFolder).length, 0);
+
+    // 4. Product barcode storage, update, and search
+    const bcFd = new FormData();
+    bcFd.append("name", "Barcode Frame");
+    bcFd.append("price", "1800");
+    bcFd.append("barcode", "8901234567890");
+    bcFd.append("gst_rate", "12");
+    const bcCreate = await request("/api/admin/products", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: bcFd,
+    });
+    assert.equal(bcCreate.status, 201);
+    const bcProd = (await bcCreate.json()).product;
+    assert.equal(bcProd.barcode, "8901234567890");
+
+    const bcSearch = await request("/api/products?q=8901234567890");
+    assert.equal(bcSearch.status, 200);
+    const bcList = await bcSearch.json();
+    assert.ok(bcList.some((p) => p.id === bcProd.id && p.barcode === "8901234567890"));
+
+    await request(`/api/admin/products/${bcProd.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
   });
 });

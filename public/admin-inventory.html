@@ -146,16 +146,22 @@
           </div>
         </div>
 
-        <div class="input-group">
-          <label for="product-gst-rate">GST Rate (%) — Optional</label>
-          <select id="product-gst-rate">
-            <option value="">Not Provided (Choose Charge / No GST at Billing)</option>
-            <option value="0">0% (GST Exempt)</option>
-            <option value="5">5% GST</option>
-            <option value="12">12% GST (Standard Optical)</option>
-            <option value="18">18% GST (Sunglasses / Accessories)</option>
-            <option value="28">28% GST</option>
-          </select>
+        <div class="form-row">
+          <div class="input-group">
+            <label for="product-gst-rate">GST Rate (%) — Optional</label>
+            <select id="product-gst-rate">
+              <option value="">Not Provided (Choose Charge / No GST at Billing)</option>
+              <option value="0">0% (GST Exempt)</option>
+              <option value="5">5% GST</option>
+              <option value="12">12% GST (Standard Optical)</option>
+              <option value="18">18% GST (Sunglasses / Accessories)</option>
+              <option value="28">28% GST</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label for="product-barcode">Barcode (EAN / Sticker) — Optional</label>
+            <input type="text" id="product-barcode" maxlength="64" placeholder="Scan or enter barcode (optional)" autocomplete="off">
+          </div>
         </div>
 
         <div class="input-group">

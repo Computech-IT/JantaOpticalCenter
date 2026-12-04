@@ -26,6 +26,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const productGender = document.getElementById("product-gender");
   const productStock = document.getElementById("product-stock");
   const productGstRate = document.getElementById("product-gst-rate");
+  const productBarcode = document.getElementById("product-barcode");
 
   const uploadZone = document.getElementById("upload-zone");
   const imageInput = document.getElementById("product-images-input");
@@ -73,6 +74,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         !q ||
         p.name.toLowerCase().includes(q) ||
         String(p.sku || "").toLowerCase().includes(q) ||
+        String(p.barcode || "").toLowerCase().includes(q) ||
         String(p.category || "").toLowerCase().includes(q);
       const matchCat = cat === "all" || p.category === cat;
       const stk = Number(p.stock ?? 0);
@@ -122,6 +124,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           p.gst_rate !== null && p.gst_rate !== undefined && p.gst_rate !== ""
             ? `GST ${Number(p.gst_rate)}%`
             : "GST: Billing Opt.";
+        const barcodeTag = p.barcode ? ` • <i class="fa-solid fa-barcode"></i> ${escapeHtml(p.barcode)}` : "";
 
         return `
           <div class="inv-card">
@@ -130,7 +133,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             </div>
             <div class="inv-card-body">
               <div class="inv-card-top">
-                <span>${escapeHtml(p.sku || "")} • ${escapeHtml(p.category || "eyeglasses")} • <strong style="color:var(--primary-color);">${gstLabel}</strong></span>
+                <span>${escapeHtml(p.sku || "")}${barcodeTag} • ${escapeHtml(p.category || "eyeglasses")} • <strong style="color:var(--primary-color);">${gstLabel}</strong></span>
                 <span class="stock-badge ${badgeClass}">${badgeText}</span>
               </div>
               <h4 class="inv-card-title">${escapeHtml(p.name)}</h4>
@@ -167,6 +170,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     formData.append("shape", p.shape || "wayfarer");
     formData.append("gender", p.gender || "unisex");
     formData.append("stock", String(nextStock));
+    formData.append("barcode", p.barcode || "");
     if (p.gst_rate !== null && p.gst_rate !== undefined && p.gst_rate !== "") {
       formData.append("gst_rate", String(p.gst_rate));
     }
@@ -226,6 +230,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     productId.value = "";
     if (productStock) productStock.value = "25";
     if (productGstRate) productGstRate.value = "";
+    if (productBarcode) productBarcode.value = "";
     selectedFiles = [];
     imageInput.value = "";
     renderPreview([]);
@@ -251,6 +256,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     e.preventDefault();
     if (activeBatchPromise || isSavingProduct) return;
     imageInput.click();
+  });
+
+  productBarcode?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") e.preventDefault();
   });
 
   imageInput?.addEventListener("change", async (e) => {
@@ -369,6 +378,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     formData.append("shape", productShape?.value || "wayfarer");
     formData.append("gender", productGender?.value || "unisex");
     formData.append("stock", productStock?.value || "25");
+    formData.append("barcode", productBarcode?.value.trim() || "");
     formData.append("gst_rate", productGstRate?.value ?? "");
     formData.append("expectedImageCount", String(selectedFiles.length));
     selectedFiles.forEach((file) => formData.append("images", file));
@@ -418,6 +428,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       productGstRate.value =
         p.gst_rate !== null && p.gst_rate !== undefined && p.gst_rate !== "" ? String(p.gst_rate) : "";
     }
+    if (productBarcode) productBarcode.value = p.barcode || "";
 
     selectedFiles = [];
     imageInput.value = "";

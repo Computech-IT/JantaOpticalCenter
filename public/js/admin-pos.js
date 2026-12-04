@@ -58,62 +58,104 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  function renderPosGrid() {
-    const grid = document.getElementById("pos-product-grid");
-    if (!grid) return;
-
-    const filtered = allProducts.filter((p) => {
+  function getFilteredPosProducts() {
+    return allProducts.filter((p) => {
       const catOk = posCategory === "all" || p.category === posCategory;
-      const qOk =
-        !posSearchTerm ||
+      if (!catOk) return false;
+      if (!posSearchTerm) return true;
+      return (
         p.name.toLowerCase().includes(posSearchTerm) ||
-        String(p.sku || "").toLowerCase().includes(posSearchTerm);
-      return catOk && qOk;
+        String(p.sku || "").toLowerCase().includes(posSearchTerm) ||
+        String(p.barcode || "").toLowerCase().includes(posSearchTerm) ||
+        String(p.category || "").toLowerCase().includes(posSearchTerm) ||
+        String(p.shape || "").toLowerCase().includes(posSearchTerm)
+      );
     });
+  }
+
+  function renderPosGrid() {
+    const container = document.getElementById("pos-product-grid");
+    const countBadge = document.getElementById("pos-catalog-count");
+    if (!container) return;
+
+    const filtered = getFilteredPosProducts();
+    if (countBadge) {
+      countBadge.textContent = `${filtered.length} frame${filtered.length === 1 ? "" : "s"}`;
+    }
 
     if (filtered.length === 0) {
-      grid.innerHTML = '<p style="grid-column:1/-1;color:var(--text-muted);font-size:0.85rem;">No frames match your search.</p>';
+      container.innerHTML =
+        '<p style="padding:1.25rem;color:var(--text-muted);font-size:0.85rem;text-align:center;">No frames match your search or barcode.</p>';
       return;
     }
 
-    grid.innerHTML = filtered
-      .map((p) => {
-        const img = window.JocMedia
-          ? window.JocMedia.resolveProductImg(p.images?.[0])
-          : p.images?.[0]
-          ? `/images/products/${encodeURIComponent(p.images[0])}`
-          : "";
-        const avatar = window.JocMedia
-          ? window.JocMedia.avatarHtml("sm")
-          : '<i class="fa-solid fa-glasses" style="font-size:1.8rem;color:#94a3b8;"></i>';
-        const stock = Number(p.stock ?? 0);
-        const gstTag =
-          p.gst_rate !== null && p.gst_rate !== undefined && p.gst_rate !== ""
-            ? `GST ${Number(p.gst_rate)}%`
-            : "GST Opt.";
-        return `
-          <button type="button" class="pos-card" data-pos-add="${Number(p.id)}" ${stock <= 0 ? "disabled" : ""}>
-            <div class="pos-card-img ${img ? "joc-is-loading" : "joc-has-fallback"}" data-joc-media="sm">
-              ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" data-joc-img="sm" decoding="async" loading="lazy">` : avatar}
-            </div>
-            <div class="pos-card-body">
-              <div class="pos-card-meta">
-                <span>${escapeHtml(p.sku || "")} • ${gstTag}</span>
-                <span style="color:${stock <= 5 ? "#f59e0b" : "#10b981"};font-weight:600;">${stock > 0 ? `${stock} left` : "Out"}</span>
-              </div>
-              <strong>${escapeHtml(p.name)}</strong>
-              <span class="pos-card-price">₹${Number(p.price).toLocaleString("en-IN")}</span>
-            </div>
-          </button>
-        `;
-      })
-      .join("");
-    window.JocMedia?.hydrate(grid);
+    container.innerHTML = `
+      <table class="pos-catalog-table">
+        <thead>
+          <tr>
+            <th>Frame / SKU / Barcode</th>
+            <th>Stock</th>
+            <th>GST</th>
+            <th class="num">MRP</th>
+            <th class="num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered
+            .map((p) => {
+              const stock = Number(p.stock ?? 0);
+              const stockClass = stock <= 0 ? "out" : stock <= 5 ? "low" : "in";
+              const stockText = stock > 0 ? `${stock} in stock` : "Out";
+              const gstText =
+                p.gst_rate !== null && p.gst_rate !== undefined && p.gst_rate !== ""
+                  ? `${Number(p.gst_rate)}%`
+                  : "Opt.";
+              const subParts = [escapeHtml(p.sku || "")];
+              if (p.barcode) subParts.push(`<i class="fa-solid fa-barcode"></i> ${escapeHtml(p.barcode)}`);
+              if (p.category) subParts.push(escapeHtml(p.category));
 
-    grid.querySelectorAll("[data-pos-add]").forEach((card) => {
-      card.addEventListener("click", () => addProductToPosBill(Number(card.dataset.posAdd)));
-    });
+              return `
+                <tr class="pos-row ${stock <= 0 ? "pos-row-out" : ""}" data-pos-row="${Number(p.id)}">
+                  <td class="pos-td-item">
+                    <span class="pos-row-name">${escapeHtml(p.name)}</span>
+                    <span class="pos-row-sub">${subParts.filter(Boolean).join(" • ")}</span>
+                  </td>
+                  <td class="pos-td-meta">
+                    <span class="pos-stock-pill ${stockClass}">${stockText}</span>
+                    <span class="pos-gst-pill pos-mobile-only-gst">GST ${gstText}</span>
+                  </td>
+                  <td class="pos-td-gst-col">
+                    <span class="pos-gst-pill">${gstText}</span>
+                  </td>
+                  <td class="num pos-td-mrp">
+                    <span class="pos-mrp-val">₹${Number(p.price).toLocaleString("en-IN")}</span>
+                  </td>
+                  <td class="num pos-td-action">
+                    <button type="button" class="pos-row-add-btn" data-pos-add="${Number(p.id)}" ${stock <= 0 ? "disabled" : ""}>
+                      <i class="fa-solid fa-plus"></i> Add
+                    </button>
+                  </td>
+                </tr>
+              `;
+            })
+            .join("")}
+        </tbody>
+      </table>
+    `;
   }
+
+  document.getElementById("pos-product-grid")?.addEventListener("click", (e) => {
+    const addBtn = e.target.closest("[data-pos-add]");
+    if (addBtn) {
+      e.stopPropagation();
+      addProductToPosBill(Number(addBtn.dataset.posAdd));
+      return;
+    }
+    const row = e.target.closest("[data-pos-row]");
+    if (row && !row.classList.contains("pos-row-out")) {
+      addProductToPosBill(Number(row.dataset.posRow));
+    }
+  });
 
   function addProductToPosBill(prodId) {
     const prod = allProducts.find((p) => Number(p.id) === prodId);
@@ -286,10 +328,64 @@ document.addEventListener("DOMContentLoaded", async () => {
     updateStickyBar();
   }
 
-  document.getElementById("pos-search-input")?.addEventListener("input", (e) => {
+  const posSearchInput = document.getElementById("pos-search-input");
+  posSearchInput?.addEventListener("input", (e) => {
     posSearchTerm = e.target.value.trim().toLowerCase();
     renderPosGrid();
   });
+
+  // Barcode scanner sends characters + Enter: match exact barcode/SKU (or single filtered match) and add cleanly
+  posSearchInput?.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const raw = posSearchInput.value.trim();
+    const code = raw.toLowerCase();
+    if (!code) return;
+
+    const exactMatch = allProducts.find(
+      (p) =>
+        (p.barcode && String(p.barcode).trim().toLowerCase() === code) ||
+        (p.sku && String(p.sku).trim().toLowerCase() === code)
+    );
+
+    if (exactMatch) {
+      if (Number(exactMatch.stock ?? 0) <= 0) {
+        showToast(`${exactMatch.name} is out of stock`, "error");
+      } else {
+        addProductToPosBill(Number(exactMatch.id));
+        showToast(`Scanned: ${exactMatch.name}`);
+      }
+      posSearchInput.value = "";
+      posSearchTerm = "";
+      renderPosGrid();
+      posSearchInput.focus();
+      return;
+    }
+
+    const matches = getFilteredPosProducts();
+    if (matches.length === 1) {
+      const only = matches[0];
+      if (Number(only.stock ?? 0) <= 0) {
+        showToast(`${only.name} is out of stock`, "error");
+      } else {
+        addProductToPosBill(Number(only.id));
+        showToast(`Added: ${only.name}`);
+      }
+      posSearchInput.value = "";
+      posSearchTerm = "";
+      renderPosGrid();
+      posSearchInput.focus();
+    } else if (matches.length === 0) {
+      showToast(`No frame found for "${raw}"`, "error");
+      posSearchInput.select();
+    } else {
+      showToast(`${matches.length} frames match — tap + Add or scan exact barcode`, "error");
+    }
+  });
+
+  if (window.innerWidth > 768) {
+    posSearchInput?.focus();
+  }
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {

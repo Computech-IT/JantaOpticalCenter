@@ -30,6 +30,7 @@ CREATE TABLE \`products\` (
   \`description\` longtext,
   \`img\` longtext,
   \`sku\` varchar(64) DEFAULT NULL,
+  \`barcode\` varchar(64) DEFAULT NULL,
   \`slug\` varchar(255) DEFAULT NULL,
   \`category\` varchar(64) DEFAULT 'eyeglasses',
   \`shape\` varchar(64) DEFAULT 'wayfarer',

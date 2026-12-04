@@ -6,6 +6,7 @@ function formatProduct(row) {
   return {
     id: row.id,
     sku: row.sku || `JOC-${String(row.id).padStart(4, "0")}`,
+    barcode: row.barcode || "",
     slug: row.slug || `product-${row.id}`,
     name: row.name,
     price: Number(row.price),
@@ -48,8 +49,10 @@ async function listProducts(req, res, next) {
 
     if (q && String(q).trim()) {
       const term = `%${String(q).trim().toLowerCase()}%`;
-      conditions.push("(LOWER(name) LIKE ? OR LOWER(COALESCE(description, '')) LIKE ?)");
-      params.push(term, term);
+      conditions.push(
+        "(LOWER(name) LIKE ? OR LOWER(COALESCE(description, '')) LIKE ? OR LOWER(COALESCE(sku, '')) LIKE ? OR LOWER(COALESCE(barcode, '')) LIKE ?)"
+      );
+      params.push(term, term, term, term);
     }
     if (category && category !== "all") {
       conditions.push("category = ?");
@@ -125,14 +128,16 @@ async function createProduct(req, res, next) {
       frame_material,
       frame_size,
       stock,
+      barcode,
       gst_rate,
     } = req.body;
     const filenames = req.files ? req.files.map((f) => f.filename).join(",") : "";
+    const cleanBarcode = String(barcode || "").trim() || null;
     const now = new Date().toISOString();
 
     const result = await db.execute(
-      `INSERT INTO products (name, price, description, img, category, shape, gender, frame_material, frame_size, stock, gst_rate, is_active, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      `INSERT INTO products (name, price, description, img, category, shape, gender, frame_material, frame_size, stock, barcode, gst_rate, is_active, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
       [
         name,
         price,
@@ -144,6 +149,7 @@ async function createProduct(req, res, next) {
         frame_material,
         frame_size,
         stock,
+        cleanBarcode,
         gst_rate ?? null,
         now,
       ]
@@ -181,6 +187,7 @@ async function updateProduct(req, res, next) {
       frame_material,
       frame_size,
       stock,
+      barcode,
       gst_rate,
     } = req.body;
 
@@ -189,10 +196,12 @@ async function updateProduct(req, res, next) {
     if (replacingImages) {
       newImages = req.files.map((f) => f.filename).join(",");
     }
+    const nextBarcode =
+      barcode === undefined ? existing.barcode ?? null : String(barcode || "").trim() || null;
 
     await db.execute(
       `UPDATE products
-       SET name = ?, price = ?, description = ?, img = ?, category = ?, shape = ?, gender = ?, frame_material = ?, frame_size = ?, stock = ?, gst_rate = ?
+       SET name = ?, price = ?, description = ?, img = ?, category = ?, shape = ?, gender = ?, frame_material = ?, frame_size = ?, stock = ?, barcode = ?, gst_rate = ?
        WHERE id = ?`,
       [
         name,
@@ -205,6 +214,7 @@ async function updateProduct(req, res, next) {
         frame_material,
         frame_size,
         stock,
+        nextBarcode,
         gst_rate === undefined ? existing.gst_rate ?? null : gst_rate,
         id,
       ]

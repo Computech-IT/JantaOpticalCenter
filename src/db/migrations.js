@@ -92,6 +92,7 @@ async function runMigrations() {
 
   // Evolve products table with enterprise optical catalog fields
   await ensureColumn("products", "sku", "VARCHAR(64)");
+  await ensureColumn("products", "barcode", "VARCHAR(64)");
   await ensureColumn("products", "slug", "VARCHAR(255)");
   await ensureColumn("products", "category", "VARCHAR(64) DEFAULT 'eyeglasses'");
   await ensureColumn("products", "shape", "VARCHAR(64) DEFAULT 'wayfarer'");
@@ -307,6 +308,7 @@ async function runMigrations() {
 
   // Production B-tree Indexes for fast queries at scale
   await ensureIndex("products", "idx_products_slug", "slug(191)", "slug");
+  await ensureIndex("products", "idx_products_barcode", "barcode", "barcode");
   await ensureIndex("products", "idx_products_filter", "category, shape, is_active", "category, shape, is_active");
   await ensureIndex("orders", "idx_orders_number", "order_number", "order_number");
   await ensureIndex("orders", "idx_orders_customer", "customer_id, customer_email(191)", "customer_id, customer_email");

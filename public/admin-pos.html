@@ -33,12 +33,13 @@
         </div>
 
         <div class="pos-enterprise-grid mobile-view-catalog" id="pos-enterprise-grid">
-          <!-- Left: Searchable Visual Frame Catalog -->
+          <!-- Left: Fast Searchable & Barcode-Ready Catalog List -->
           <div class="pos-catalog-pane glass-panel">
             <div class="pos-catalog-head">
               <div class="pos-search-box">
                 <i class="fa-solid fa-barcode"></i>
-                <input type="search" id="pos-search-input" placeholder="Search frame, SKU, or scan barcode (Press /)">
+                <input type="search" id="pos-search-input" placeholder="Search frame, SKU, or scan barcode & press Enter ( / )" autocomplete="off">
+                <span id="pos-catalog-count" class="pos-catalog-count">0 frames</span>
               </div>
               <div class="pos-cat-pills" id="pos-cat-pills">
                 <button type="button" class="pos-cat-pill active" data-pos-cat="all">All</button>
@@ -48,7 +49,7 @@
                 <button type="button" class="pos-cat-pill" data-pos-cat="kids">Kids</button>
               </div>
             </div>
-            <div id="pos-product-grid" class="pos-product-grid"></div>
+            <div id="pos-product-grid" class="pos-table-scroll"></div>
           </div>
 
           <!-- Right: Sticky Receipt & GST Payment Terminal -->
@@ -175,7 +176,6 @@
     </button>
   </div>
 
-  <script src="/js/media-fallback.js"></script>
   <script src="js/admin-shell.js"></script>
   <script src="js/admin-pos.js"></script>
 </body>
