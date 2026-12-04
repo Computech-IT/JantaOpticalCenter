@@ -4,6 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const vm = require("node:vm");
 
 // Isolate test database & uploads into a temporary folder so local/PROD DB files are never mutated
 const testTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "joc-api-test-"));
@@ -449,7 +450,12 @@ describe("Janta Optical Eye Care Enterprise API", () => {
     const sale = await saleRes.json();
     assert.ok(sale.invoiceNumber.startsWith("INV-"));
     const expectedNet = prods[0].price + 600 - 200;
-    assert.equal(sale.total, Math.round(expectedNet * 1.12 * 100) / 100);
+    const expectedRate =
+      prods[0].gst_rate !== null && prods[0].gst_rate !== undefined && prods[0].gst_rate !== ""
+        ? Number(prods[0].gst_rate)
+        : 12;
+    const expectedGst = Math.round(expectedNet * (expectedRate / 100) * 100) / 100;
+    assert.equal(sale.total, Math.round((expectedNet + expectedGst) * 100) / 100);
 
     const invRes = await request(`/api/admin/sales/${sale.invoiceNumber}/invoice`, {
       headers: { Authorization: `Bearer ${mgrToken}` },
@@ -853,5 +859,47 @@ describe("Janta Optical Eye Care Enterprise API", () => {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
     });
+  });
+
+  it("serves valid, CSP-safe built static assets and HTML pages", async () => {
+    const jsPaths = [
+      "/js/media-fallback.js",
+      "/js/main.js",
+      "/js/admin-shell.js",
+      "/js/admin-pos.js",
+      "/js/admin-inventory.js",
+    ];
+    for (const p of jsPaths) {
+      const res = await request(p);
+      assert.equal(res.status, 200, `${p} should return 200`);
+      const code = await res.text();
+      assert.ok(code.length > 100, `${p} should be non-empty`);
+      assert.equal(/\beval\s*\(/.test(code), false, `${p} must not contain eval(`);
+      assert.equal(/\bnew\s+Function\s*\(/.test(code), false, `${p} must not contain new Function(`);
+      new vm.Script(code, { filename: p });
+    }
+
+    const cssPaths = ["/css/style.css", "/css/home-enterprise.css", "/css/admin.css"];
+    for (const p of cssPaths) {
+      const res = await request(p);
+      assert.equal(res.status, 200, `${p} should return 200`);
+      const css = await res.text();
+      assert.ok(css.trim().length > 500, `${p} should contain minified CSS`);
+    }
+
+    for (const p of ["/about.html", "/invoice.html"]) {
+      const res = await request(p);
+      assert.equal(res.status, 200, `${p} should return 200`);
+      const html = await res.text();
+      const inlineScripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+      assert.ok(inlineScripts.length > 0, `${p} should have inline script`);
+      for (const m of inlineScripts) {
+        const scriptCode = m[1];
+        if (!scriptCode.trim()) continue;
+        assert.equal(/\beval\s*\(/.test(scriptCode), false, `${p} inline script must not contain eval(`);
+        assert.equal(/\bnew\s+Function\s*\(/.test(scriptCode), false, `${p} inline script must not contain new Function(`);
+        new vm.Script(scriptCode, { filename: p });
+      }
+    }
   });
 });

@@ -10,7 +10,8 @@
     "start": "NODE_ENV=production node server.js",
     "dev": "node server.js",
     "generate-sitemap-products": "node scripts/generate_sitemap_products.js",
-    "build:css": "tailwindcss -i ./src/styles/tailwind.css -o ./public/css/tailwind.css --minify"
+    "build:css": "tailwindcss -i ./src/styles/tailwind.css -o ./public/css/tailwind.css --minify",
+    "build:assets": "node scripts/build_assets.js"
   },
   "repository": {
     "type": "git",
@@ -40,6 +41,8 @@
   },
   "devDependencies": {
     "autoprefixer": "^10.4.23",
+    "cssnano": "^8.0.10",
+    "javascript-obfuscator": "^5.11.0",
     "nodemon": "^3.1.9",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.19"
