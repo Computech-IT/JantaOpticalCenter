@@ -43,8 +43,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.title = `${product.name} | Janta Optical Eye Care`;
     if (breadcrumb) breadcrumb.textContent = product.name;
 
+    const resolveImg = (img) =>
+      window.JocMedia
+        ? window.JocMedia.resolveProductImg(img)
+        : img
+        ? `/images/products/${encodeURIComponent(img)}`
+        : "";
     const imgs = Array.isArray(product.images) ? product.images : [];
-    const firstImg = imgs[0] ? `/images/products/${imgs[0]}` : "";
+    const firstImg = resolveImg(imgs[0] || "");
+    const fallbackAvatar = window.JocMedia
+      ? window.JocMedia.avatarHtml("lg")
+      : '<div class="no-img-placeholder" style="height:360px;display:flex;align-items:center;justify-content:center;">👓</div>';
     let selectedLens = "frame_only";
     let wished = false;
     try {
@@ -54,11 +63,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     root.innerHTML = `
       <div class="pdp-gallery">
-        <div class="pdp-main-wrap">
+        <div class="pdp-main-wrap ${firstImg ? "joc-is-loading" : "joc-has-fallback"}" data-joc-media="lg">
           ${
             firstImg
-              ? `<img id="pdpMainImg" class="pdp-main-img" src="${escapeHtml(firstImg)}" alt="${escapeHtml(product.name)}">`
-              : '<div class="no-img-placeholder" style="height:360px;display:flex;align-items:center;justify-content:center;">👓</div>'
+              ? `<img id="pdpMainImg" class="pdp-main-img" src="${escapeHtml(firstImg)}" alt="${escapeHtml(product.name)}" data-joc-img="lg" decoding="async">`
+              : fallbackAvatar
           }
         </div>
         ${
@@ -67,7 +76,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 ${imgs
                   .map(
                     (img, i) =>
-                      `<img src="/images/products/${escapeHtml(img)}" class="pdp-thumb ${i === 0 ? "active" : ""}" data-src="/images/products/${escapeHtml(img)}" alt="Angle ${i + 1}">`
+                      `<img src="${escapeHtml(resolveImg(img))}" class="pdp-thumb ${i === 0 ? "active" : ""}" data-joc-thumb data-src="${escapeHtml(resolveImg(img))}" alt="Angle ${i + 1}" decoding="async" loading="lazy">`
                   )
                   .join("")}
               </div>`
@@ -128,6 +137,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         </table>
       </div>
     `;
+    window.JocMedia?.hydrate(root);
 
     document.getElementById("pdpWishlistBtn")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;
@@ -151,7 +161,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     root.querySelectorAll(".pdp-thumb").forEach((thumb) => {
       thumb.addEventListener("click", () => {
         const main = document.getElementById("pdpMainImg");
-        if (main) main.src = thumb.dataset.src;
+        if (main) {
+          if (window.JocMedia) window.JocMedia.swapMainImg(main, thumb.dataset.src);
+          else main.src = thumb.dataset.src;
+        }
         root.querySelectorAll(".pdp-thumb").forEach((t) => t.classList.remove("active"));
         thumb.classList.add("active");
       });

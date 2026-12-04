@@ -102,7 +102,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     productGrid.innerHTML = products
       .map((p) => {
-        const imageUrl = p.images?.[0] ? `/images/products/${encodeURIComponent(p.images[0])}` : null;
+        const imageUrl = window.JocMedia
+          ? window.JocMedia.resolveProductImg(p.images?.[0])
+          : p.images?.[0]
+          ? `/images/products/${encodeURIComponent(p.images[0])}`
+          : "";
+        const avatar = window.JocMedia
+          ? window.JocMedia.avatarHtml("md")
+          : '<i class="fa-solid fa-glasses" style="font-size: 2.2rem; color: #6366f1;"></i>';
         const stk = Number(p.stock ?? 0);
         const badgeClass = stk <= 0 ? "out-stock" : stk <= 5 ? "low-stock" : "in-stock";
         const badgeText = stk <= 0 ? "Out of Stock" : stk <= 5 ? `Low: ${stk}` : `In Stock: ${stk}`;
@@ -113,8 +120,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         return `
           <div class="inv-card">
-            <div class="inv-card-img">
-              ${imageUrl ? `<img src="${imageUrl}" alt="${escapeHtml(p.name)}" />` : '<i class="fa-solid fa-glasses" style="font-size: 2.2rem; color: #6366f1;"></i>'}
+            <div class="inv-card-img ${imageUrl ? "joc-is-loading" : "joc-has-fallback"}" data-joc-media="md">
+              ${imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(p.name)}" data-joc-img="md" decoding="async" loading="lazy" />` : avatar}
             </div>
             <div class="inv-card-body">
               <div class="inv-card-top">
@@ -199,8 +206,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (productStock) productStock.value = "25";
     if (productGstRate) productGstRate.value = "";
     selectedFiles = [];
-    imagePreview.innerHTML = "";
     imageInput.value = "";
+    renderPreview(Array.isArray(p.images) ? p.images : []);
     document.getElementById("modal-title").textContent = "Add New Product";
     productModal.classList.remove("hidden");
     productModal.classList.add("active");
@@ -219,41 +226,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     imageInput.click();
   });
 
-  async function compressImage(file) {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          let width = img.width;
-          let height = img.height;
-          const MAX = 1200;
-          if (width > height && width > MAX) {
-            height *= MAX / width;
-            width = MAX;
-          } else if (height > MAX) {
-            width *= MAX / height;
-            height = MAX;
-          }
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, width, height);
-          canvas.toBlob(
-            (blob) => {
-              resolve(new File([blob], file.name.replace(/\.[^/.]+$/, ".jpg"), { type: "image/jpeg" }));
-            },
-            "image/jpeg",
-            0.8
-          );
-        };
-        img.src = event.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
   imageInput?.addEventListener("change", async (e) => {
     const files = Array.from(e.target.files || []);
     if (selectedFiles.length + files.length > 4) {
@@ -261,24 +233,56 @@ document.addEventListener("DOMContentLoaded", async () => {
       imageInput.value = "";
       return;
     }
-    showToast("Compressing images...", "success");
+    showToast("Optimizing images...", "success");
     for (const file of files) {
       if (!file.type.startsWith("image/")) continue;
-      selectedFiles.push(await compressImage(file));
+      try {
+        const compressed = await window.JocMedia.compressImage(file, {
+          maxDim: 1000,
+          targetMaxBytes: 120 * 1024,
+        });
+        selectedFiles.push(compressed);
+      } catch (err) {
+        showToast(err.message || `Could not process ${file.name}`, "error");
+      }
     }
     renderPreview();
     imageInput.value = "";
   });
 
-  function renderPreview() {
+  function renderPreview(existingImages = null) {
     imagePreview.innerHTML = "";
+    if (selectedFiles.length === 0 && Array.isArray(existingImages) && existingImages.length > 0) {
+      const note = document.createElement("p");
+      note.style.cssText = "grid-column:1/-1;font-size:0.74rem;color:var(--text-muted);margin:0 0 6px;";
+      note.textContent = `Keeping ${existingImages.length} saved image(s) unless you upload replacements:`;
+      imagePreview.appendChild(note);
+      existingImages.forEach((imgFile) => {
+        const div = document.createElement("div");
+        div.className = "preview-item";
+        div.style.cssText = "display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--surface-elevated);border-radius:8px;padding:6px;";
+        const thumb = document.createElement("img");
+        thumb.src = window.JocMedia.resolveProductImg(imgFile);
+        thumb.alt = "";
+        thumb.style.cssText = "width:100%;height:56px;object-fit:contain;border-radius:6px;";
+        div.appendChild(thumb);
+        imagePreview.appendChild(div);
+      });
+      return;
+    }
     selectedFiles.forEach((file, index) => {
       const div = document.createElement("div");
       div.className = "preview-item";
-      div.style.cssText = "display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--surface-elevated);border-radius:8px;position:relative;padding:8px;";
-      const nameEl = document.createElement("p");
-      nameEl.textContent = file.name;
-      nameEl.style.cssText = "font-size:0.75rem;color:var(--text-secondary);text-align:center;word-break:break-all;";
+      div.style.cssText = "display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--surface-elevated);border-radius:8px;position:relative;padding:6px;gap:4px;";
+      const thumbUrl = URL.createObjectURL(file);
+      const thumb = document.createElement("img");
+      thumb.src = thumbUrl;
+      thumb.alt = "";
+      thumb.style.cssText = "width:100%;height:54px;object-fit:contain;border-radius:6px;";
+      thumb.onload = () => URL.revokeObjectURL(thumbUrl);
+      const sizeEl = document.createElement("span");
+      sizeEl.textContent = `${Math.max(1, Math.round(file.size / 1024))} KB`;
+      sizeEl.style.cssText = "font-size:0.68rem;color:var(--text-muted);";
       const removeBtn = document.createElement("button");
       removeBtn.type = "button";
       removeBtn.className = "remove-img";
@@ -288,7 +292,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         selectedFiles.splice(index, 1);
         renderPreview();
       });
-      div.appendChild(nameEl);
+      div.appendChild(thumb);
+      div.appendChild(sizeEl);
       div.appendChild(removeBtn);
       imagePreview.appendChild(div);
     });
@@ -352,8 +357,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     selectedFiles = [];
-    imagePreview.innerHTML = "";
     imageInput.value = "";
+    renderPreview(Array.isArray(p.images) ? p.images : []);
 
     document.getElementById("modal-title").textContent = "Edit Product";
     productModal.classList.remove("hidden");

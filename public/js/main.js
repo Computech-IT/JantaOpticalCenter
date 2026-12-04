@@ -107,11 +107,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function resolveImgUrl(img) {
+    if (window.JocMedia) return window.JocMedia.resolveProductImg(img);
     if (!img) return "";
     if (img.startsWith("http") || img.startsWith("data:") || img.startsWith("/images/") || img.startsWith("images/")) {
       return img.startsWith("/") || img.startsWith("http") || img.startsWith("data:") ? img : `/${img}`;
     }
-    return `/images/products/${img}`;
+    return `/images/products/${encodeURIComponent(img)}`;
+  }
+
+  function mediaAvatar(size = "md") {
+    return window.JocMedia ? window.JocMedia.avatarHtml(size) : '<div class="no-img-placeholder">👓</div>';
   }
 
   function formatINR(amount) {
@@ -295,11 +300,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
           return `
             <div class="cart-item">
-              ${
-                imgSrc
-                  ? `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.name)}" loading="lazy">`
-                  : '<div class="cart-item-no-img">👓</div>'
-              }
+              <div class="cart-item-media ${imgSrc ? "joc-is-loading" : "joc-has-fallback"}" data-joc-media="sm">
+                ${
+                  imgSrc
+                    ? `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.name)}" data-joc-img="sm" decoding="async" loading="lazy">`
+                    : mediaAvatar("sm")
+                }
+              </div>
               <div class="cart-item-details">
                 <h4>${escapeHtml(item.name)}</h4>
                 <p class="cart-item-lens">${escapeHtml(lens.label)}</p>
@@ -315,6 +322,7 @@ document.addEventListener("DOMContentLoaded", () => {
           `;
         })
         .join("");
+      window.JocMedia?.hydrate(cartItemsEl);
     }
 
     if (cartEmptyEl) cartEmptyEl.style.display = "none";
@@ -416,15 +424,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
         return `
           <article class="product-card" data-id="${Number(p.id)}">
-            <div class="product-image-wrap">
+            <div class="product-image-wrap ${mainImg ? "joc-is-loading" : "joc-has-fallback"}" data-joc-media="md">
               ${stockBadge}
               <button type="button" class="wishlist-btn ${isWished ? "active" : ""}" data-action="wishlist" aria-label="Save ${escapeHtml(p.name)} to wishlist">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               </button>
               ${
                 mainImg
-                  ? `<img src="${escapeHtml(mainImg)}" alt="${escapeHtml(p.name)}" class="product-image main-img" loading="lazy">`
-                  : '<div class="no-img-placeholder">👓</div>'
+                  ? `<img src="${escapeHtml(mainImg)}" alt="${escapeHtml(p.name)}" class="product-image main-img" data-joc-img="md" decoding="async" loading="lazy">`
+                  : mediaAvatar("md")
               }
               <div class="product-overlay">
                 <div class="overlay-actions">
@@ -434,13 +442,16 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             ${
               imgs.length > 1
-                ? `<div class="product-thumbnails">
-                    ${imgs
-                      .map(
-                        (img, idx) =>
-                          `<img src="${escapeHtml(resolveImgUrl(img))}" alt="${escapeHtml(p.name)} view ${idx + 1}" class="card-thumb ${idx === 0 ? "active" : ""}" data-src="${escapeHtml(resolveImgUrl(img))}" loading="lazy">`
-                      )
-                      .join("")}
+                ? `<div class="product-angle-bar">
+                    <div class="card-angle-dots" role="tablist" aria-label="Product angles">
+                      ${imgs
+                        .map(
+                          (img, idx) =>
+                            `<button type="button" class="card-angle-dot ${idx === 0 ? "active" : ""}" data-src="${escapeHtml(resolveImgUrl(img))}" aria-label="View angle ${idx + 1}" title="Angle ${idx + 1}"></button>`
+                        )
+                        .join("")}
+                    </div>
+                    <span class="card-angle-count">${imgs.length} views</span>
                   </div>`
                 : ""
             }
@@ -458,6 +469,7 @@ document.addEventListener("DOMContentLoaded", () => {
         `;
       })
       .join("");
+    window.JocMedia?.hydrate(productGrid);
   }
 
   // Quick View & Lens Configurator Modal
@@ -478,24 +490,36 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (modalViewer) {
-      modalViewer.innerHTML = imgs
-        .map(
-          (img) => `
-          <div class="slideshow-item">
-            <img src="${escapeHtml(resolveImgUrl(img))}" alt="${escapeHtml(product.name)}" loading="lazy">
-          </div>`
-        )
-        .join("");
+      if (imgs.length > 0) {
+        modalViewer.innerHTML = imgs
+          .map((img) => {
+            const src = resolveImgUrl(img);
+            return `
+            <div class="slideshow-item ${src ? "joc-is-loading" : "joc-has-fallback"}" data-joc-media="lg">
+              ${
+                src
+                  ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(product.name)}" data-joc-img="lg" decoding="async" loading="lazy">`
+                  : mediaAvatar("lg")
+              }
+            </div>`;
+          })
+          .join("");
+      } else {
+        modalViewer.innerHTML = `<div class="slideshow-item joc-has-fallback" data-joc-media="lg">${mediaAvatar("lg")}</div>`;
+      }
       modalViewer.scrollLeft = 0;
+      window.JocMedia?.hydrate(modalViewer);
     }
 
     if (modalThumbs) {
       modalThumbs.innerHTML = imgs
         .map(
           (img, idx) =>
-            `<img src="${escapeHtml(resolveImgUrl(img))}" alt="Thumbnail ${idx + 1}" class="slideshow-thumb ${idx === 0 ? "active" : ""}" data-index="${idx}" loading="lazy">`
+            `<img src="${escapeHtml(resolveImgUrl(img))}" alt="Thumbnail ${idx + 1}" class="slideshow-thumb ${idx === 0 ? "active" : ""}" data-joc-thumb data-index="${idx}" decoding="async" loading="lazy">`
         )
         .join("");
+      modalThumbs.style.display = imgs.length > 1 ? "" : "none";
+      window.JocMedia?.hydrate(modalThumbs);
     }
 
     if (modalLensSelect) {
@@ -548,12 +572,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const card = e.target.closest(".product-card");
     if (!card) return;
 
-    if (e.target.classList.contains("card-thumb")) {
+    const angleBtn = e.target.closest(".card-angle-dot, .card-thumb");
+    if (angleBtn) {
       e.stopPropagation();
       const mainImg = card.querySelector(".main-img");
-      if (mainImg) mainImg.src = e.target.dataset.src;
-      card.querySelectorAll(".card-thumb").forEach((t) => t.classList.remove("active"));
-      e.target.classList.add("active");
+      if (mainImg && angleBtn.dataset.src) {
+        if (window.JocMedia) window.JocMedia.swapMainImg(mainImg, angleBtn.dataset.src);
+        else mainImg.src = angleBtn.dataset.src;
+      }
+      card.querySelectorAll(".card-angle-dot, .card-thumb").forEach((t) => t.classList.remove("active"));
+      angleBtn.classList.add("active");
       return;
     }
 

@@ -1,5 +1,6 @@
 const express = require("express");
 const path = require("path");
+const env = require("./config/env");
 const {
   helmetMiddleware,
   corsMiddleware,
@@ -55,6 +56,16 @@ app.get("/healthz", async (req, res) => {
 });
 
 // Static assets with smart caching
+if (env.UPLOAD_DIR) {
+  app.use(
+    "/images/products",
+    express.static(env.UPLOAD_DIR, {
+      maxAge: "30d",
+      immutable: true,
+      etag: true,
+    })
+  );
+}
 app.use(
   express.static(path.join(process.cwd(), "public"), {
     maxAge: "1d",
@@ -62,6 +73,10 @@ app.use(
     setHeaders: (res, filePath) => {
       if (filePath.endsWith(".html")) {
         res.setHeader("Cache-Control", "no-cache");
+      } else if (/[/\\]images[/\\]products[/\\][0-9a-f-]{36}\.(webp|jpe?g|png)$/i.test(filePath)) {
+        res.setHeader("Cache-Control", "public, max-age=2592000, immutable");
+      } else if (/\.(webp|jpe?g|png|svg|ico)$/i.test(filePath)) {
+        res.setHeader("Cache-Control", "public, max-age=604800");
       }
     },
   })

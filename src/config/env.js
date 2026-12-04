@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const path = require("path");
 require("dotenv").config();
 
 const NODE_ENV = process.env.NODE_ENV || "development";
@@ -46,10 +47,13 @@ module.exports = {
     PASSWORD: process.env.DB_PASSWORD || "",
     NAME: process.env.DB_NAME || "",
     PORT: parseInt(process.env.DB_PORT || "3306", 10),
+    SQLITE_PATH: process.env.SQLITE_DB_PATH ? path.resolve(process.env.SQLITE_DB_PATH) : "",
   },
   WHATSAPP_NUMBER: process.env.WHATSAPP_NUMBER || "918768837581",
   FREE_SHIPPING_THRESHOLD: 999,
   FLAT_SHIPPING_FEE: 79,
   RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID || "",
   RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET || "",
+  UPLOAD_DIR: process.env.UPLOAD_DIR ? path.resolve(process.env.UPLOAD_DIR) : "",
+  PRESCRIPTION_DIR: process.env.PRESCRIPTION_DIR ? path.resolve(process.env.PRESCRIPTION_DIR) : "",
 };

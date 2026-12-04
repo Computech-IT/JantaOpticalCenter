@@ -176,10 +176,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     grid.innerHTML = items
       .map((p) => {
-        const img = p.images?.[0] ? `/images/products/${encodeURIComponent(p.images[0])}` : "";
+        const img = window.JocMedia
+          ? window.JocMedia.resolveProductImg(p.images?.[0])
+          : p.images?.[0]
+          ? `/images/products/${encodeURIComponent(p.images[0])}`
+          : "";
+        const avatar = window.JocMedia
+          ? window.JocMedia.avatarHtml("md")
+          : '<div style="height:150px;display:flex;align-items:center;justify-content:center;background:#f8fafc;">👓</div>';
         return `
         <div class="wish-card">
-          ${img ? `<img src="${img}" alt="${escapeHtml(p.name)}">` : '<div style="height:150px;display:flex;align-items:center;justify-content:center;background:#f8fafc;">👓</div>'}
+          <div class="wish-card-media ${img ? "joc-is-loading" : "joc-has-fallback"}" data-joc-media="md">
+            ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" data-joc-img="md" decoding="async" loading="lazy">` : avatar}
+          </div>
           <div class="wish-card-body">
             <small style="color:#009da8;font-weight:600;text-transform:uppercase;font-size:11px;">${escapeHtml(p.shape)}</small>
             <strong style="font-size:14px;">${escapeHtml(p.name)}</strong>

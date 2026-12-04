@@ -12,6 +12,12 @@ function errorHandler(err, req, res, _next) {
   const isMulterError = err.name === "MulterError";
 
   if (isMulterError) {
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return res.status(400).json({ error: "Image too large (max 5 MB per photo). Please compress or choose smaller photos." });
+    }
+    if (err.code === "LIMIT_FILE_COUNT" || err.code === "LIMIT_UNEXPECTED_FILE") {
+      return res.status(400).json({ error: "Maximum 4 product images allowed per upload." });
+    }
     return res.status(400).json({ error: err.message });
   }
 

@@ -78,7 +78,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     grid.innerHTML = filtered
       .map((p) => {
-        const img = p.images?.[0] ? `/images/products/${encodeURIComponent(p.images[0])}` : "";
+        const img = window.JocMedia
+          ? window.JocMedia.resolveProductImg(p.images?.[0])
+          : p.images?.[0]
+          ? `/images/products/${encodeURIComponent(p.images[0])}`
+          : "";
+        const avatar = window.JocMedia
+          ? window.JocMedia.avatarHtml("sm")
+          : '<i class="fa-solid fa-glasses" style="font-size:1.8rem;color:#94a3b8;"></i>';
         const stock = Number(p.stock ?? 0);
         const gstTag =
           p.gst_rate !== null && p.gst_rate !== undefined && p.gst_rate !== ""
@@ -86,8 +93,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             : "GST Opt.";
         return `
           <button type="button" class="pos-card" data-pos-add="${Number(p.id)}" ${stock <= 0 ? "disabled" : ""}>
-            <div class="pos-card-img">
-              ${img ? `<img src="${img}" alt="${escapeHtml(p.name)}">` : '<i class="fa-solid fa-glasses" style="font-size:1.8rem;color:#94a3b8;"></i>'}
+            <div class="pos-card-img ${img ? "joc-is-loading" : "joc-has-fallback"}" data-joc-media="sm">
+              ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" data-joc-img="sm" decoding="async" loading="lazy">` : avatar}
             </div>
             <div class="pos-card-body">
               <div class="pos-card-meta">
@@ -101,6 +108,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         `;
       })
       .join("");
+    window.JocMedia?.hydrate(grid);
 
     grid.querySelectorAll("[data-pos-add]").forEach((card) => {
       card.addEventListener("click", () => addProductToPosBill(Number(card.dataset.posAdd)));

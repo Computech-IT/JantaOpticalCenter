@@ -2,13 +2,14 @@ const path = require("path");
 const fs = require("fs");
 const multer = require("multer");
 const { v4: uuidv4 } = require("uuid");
+const env = require("../config/env");
 
-const uploadDir = path.join(process.cwd(), "public", "images", "products");
+const uploadDir = env.UPLOAD_DIR || path.join(process.cwd(), "public", "images", "products");
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-const prescriptionDir = path.join(process.cwd(), "data", "prescriptions");
+const prescriptionDir = env.PRESCRIPTION_DIR || path.join(process.cwd(), "data", "prescriptions");
 if (!fs.existsSync(prescriptionDir)) {
   fs.mkdirSync(prescriptionDir, { recursive: true });
 }
@@ -33,7 +34,7 @@ const fileFilter = (req, file, cb) => {
 const upload = multer({
   storage,
   fileFilter,
-  limits: { fileSize: 2 * 1024 * 1024, files: 4 },
+  limits: { fileSize: 5 * 1024 * 1024, files: 4 },
 });
 
 // Verify actual file magic bytes after upload to prevent MIME spoofing

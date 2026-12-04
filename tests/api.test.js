@@ -1,6 +1,21 @@
 const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+// Isolate test database & uploads into a temporary folder so local/PROD DB files are never mutated
+const testTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "joc-api-test-"));
+const srcDb = path.join(__dirname, "..", "data", "products.db");
+const testDbPath = path.join(testTmpDir, "products.db");
+if (fs.existsSync(srcDb)) {
+  fs.copyFileSync(srcDb, testDbPath);
+}
+process.env.DB_HOST = "";
+process.env.SQLITE_DB_PATH = testDbPath;
+process.env.UPLOAD_DIR = path.join(testTmpDir, "uploads");
+process.env.PRESCRIPTION_DIR = path.join(testTmpDir, "prescriptions");
 
 const app = require("../src/app");
 const db = require("../src/db");
@@ -31,6 +46,7 @@ describe("Janta Optical Eye Care Enterprise API", () => {
       await new Promise((resolve) => server.close(resolve));
     }
     await db.close();
+    fs.rmSync(testTmpDir, { recursive: true, force: true });
   });
 
   it("GET /healthz returns 200 and security headers are present", async () => {

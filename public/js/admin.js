@@ -394,12 +394,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     grid.innerHTML = filtered
       .map((p) => {
-        const img = p.images?.[0] ? `/images/products/${encodeURIComponent(p.images[0])}` : "";
+        const img = window.JocMedia
+          ? window.JocMedia.resolveProductImg(p.images?.[0])
+          : p.images?.[0]
+          ? `/images/products/${encodeURIComponent(p.images[0])}`
+          : "";
+        const avatar = window.JocMedia
+          ? window.JocMedia.avatarHtml("sm")
+          : '<i class="fa-solid fa-glasses" style="font-size:1.8rem;color:#94a3b8;"></i>';
         const stock = Number(p.stock ?? 0);
         return `
           <button type="button" class="pos-card" data-pos-add="${Number(p.id)}" ${stock <= 0 ? "disabled" : ""}>
-            <div class="pos-card-img">
-              ${img ? `<img src="${img}" alt="${escapeHtml(p.name)}">` : '<i class="fa-solid fa-glasses" style="font-size:1.8rem;color:#94a3b8;"></i>'}
+            <div class="pos-card-img ${img ? "joc-is-loading" : "joc-has-fallback"}" data-joc-media="sm">
+              ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" data-joc-img="sm" decoding="async">` : avatar}
             </div>
             <div class="pos-card-body">
               <div class="pos-card-meta">
@@ -850,38 +857,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Image Compression
+  // Image Compression (delegates to shared adaptive WebP compressor)
   async function compressImage(file) {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = (event) => {
-        const img = new Image();
-        img.src = event.target.result;
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          let { width, height } = img;
-          const maxDim = 1200;
-          if (width > height && width > maxDim) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else if (height > maxDim) {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-          canvas.width = width;
-          canvas.height = height;
-          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
-          canvas.toBlob(
-            (blob) => {
-              resolve(new File([blob], file.name, { type: "image/jpeg", lastModified: Date.now() }));
-            },
-            "image/jpeg",
-            0.78
-          );
-        };
-      };
-    });
+    return window.JocMedia.compressImage(file, { maxDim: 1000, targetMaxBytes: 120 * 1024 });
   }
 
   // Load & Render Products
@@ -905,11 +883,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     productGrid.innerHTML = products
       .map((p) => {
-        const imageUrl = p.images?.[0] ? `/images/products/${encodeURIComponent(p.images[0])}` : null;
+        const imageUrl = window.JocMedia
+          ? window.JocMedia.resolveProductImg(p.images?.[0])
+          : p.images?.[0]
+          ? `/images/products/${encodeURIComponent(p.images[0])}`
+          : "";
+        const avatar = window.JocMedia
+          ? window.JocMedia.avatarHtml("md")
+          : '<i class="fa-solid fa-glasses" style="font-size: 2.2rem; color: #6366f1;"></i>';
         return `
           <div class="product-card" style="background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column;">
-            <div style="width: 100%; height: 160px; background: #1e293b; display: flex; align-items: center; justify-content: center; overflow: hidden; border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
-              ${imageUrl ? `<img src="${imageUrl}" style="width: 100%; height: 100%; object-fit: cover;" alt="${escapeHtml(p.name)}" />` : '<i class="fa-solid fa-image" style="font-size: 2.5rem; color: #6366f1;"></i>'}
+            <div class="${imageUrl ? "joc-is-loading" : "joc-has-fallback"}" data-joc-media="md" style="width: 100%; height: 160px; background: #1e293b; display: flex; align-items: center; justify-content: center; overflow: hidden; border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
+              ${imageUrl ? `<img src="${escapeHtml(imageUrl)}" data-joc-img="md" decoding="async" style="width: 100%; height: 100%; object-fit: cover;" alt="${escapeHtml(p.name)}" />` : avatar}
             </div>
             <div style="padding: 1rem; flex-grow: 1; display: flex; flex-direction: column;">
               <small style="color:#94a3b8;font-size:0.75rem;">${escapeHtml(p.sku || "")} • Stock: ${Number(p.stock ?? 25)}</small>
@@ -966,10 +951,14 @@ document.addEventListener("DOMContentLoaded", () => {
       imageInput.value = "";
       return;
     }
-    showToast("Compressing images...", "success");
+    showToast("Optimizing images...", "success");
     for (const file of files) {
       if (!file.type.startsWith("image/")) continue;
-      selectedFiles.push(await compressImage(file));
+      try {
+        selectedFiles.push(await compressImage(file));
+      } catch (err) {
+        showToast(err.message || `Could not read ${file.name}`, "error");
+      }
     }
     renderPreview();
     imageInput.value = "";

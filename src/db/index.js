@@ -29,9 +29,9 @@ function initDb() {
     console.log("[DB] MySQL connection pool initialized");
   } else {
     const sqlite3 = require("sqlite3").verbose();
-    const dataDir = path.join(process.cwd(), "data");
+    const dbPath = env.DB.SQLITE_PATH || path.join(process.cwd(), "data", "products.db");
+    const dataDir = path.dirname(dbPath);
     if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-    const dbPath = path.join(dataDir, "products.db");
     sqliteDb = new sqlite3.Database(dbPath, (err) => {
       if (err) {
         console.error("[DB] SQLite connection error:", err);
