@@ -23,19 +23,34 @@ document.addEventListener("DOMContentLoaded", async () => {
       loadedSales = data.sales || [];
 
       const totalRevenue = Number(data.summary?.totalRevenue ?? data.totalRevenue ?? 0);
-      const taxableValue = Math.round((totalRevenue / 1.12) * 100) / 100;
-      const gstAmount = Math.round((totalRevenue - taxableValue) * 100) / 100;
+      const gstAmount = Number(
+        data.summary?.totalGst ??
+          loadedSales.reduce((sum, s) => sum + Number(s.gstAmount ?? 0), 0)
+      );
+      const taxableValue = Math.round((totalRevenue - gstAmount) * 100) / 100;
 
       document.getElementById("report-count").textContent = data.summary?.count ?? data.count ?? loadedSales.length ?? 0;
       document.getElementById("report-revenue").textContent = `₹${totalRevenue.toLocaleString("en-IN")}`;
       document.getElementById("report-taxable").textContent = `₹${taxableValue.toLocaleString("en-IN")}`;
-      document.getElementById("report-gst").textContent = `₹${gstAmount.toLocaleString("en-IN")}`;
+      document.getElementById("report-gst").textContent = `₹${(Math.round(gstAmount * 100) / 100).toLocaleString("en-IN")}`;
 
       if (loadedSales.length === 0) {
         if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted)">No sales bills found in this date range.</td></tr>';
         if (mobileList) mobileList.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:1rem;">No sales bills found in this date range.</p>';
         return;
       }
+
+      const formatMetaLine = (s) => {
+        const parts = [];
+        if (s.prescription?.od_sph || s.prescription?.os_sph) {
+          parts.push(`Rx OD: ${s.prescription.od_sph || "-"} | OS: ${s.prescription.os_sph || "-"}`);
+        }
+        if (s.prescription?.notes) parts.push(`Rx Remark: ${s.prescription.notes}`);
+        if (s.notes) parts.push(`Note: ${s.notes}`);
+        return parts.length
+          ? `<div style="margin-top:4px;font-size:0.75rem;color:var(--primary-color);">${escapeHtml(parts.join(" • "))}</div>`
+          : "";
+      };
 
       if (tbody) {
         tbody.innerHTML = loadedSales
@@ -45,7 +60,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <tr>
                 <td><strong>${escapeHtml(s.invoiceNumber)}</strong></td>
                 <td>${escapeHtml(s.customerName)}<br><small style="color:var(--text-muted)">${escapeHtml(s.customerPhone || "Walk-in")}</small></td>
-                <td style="font-size:0.82rem;max-width:260px;">${escapeHtml(itemsText)}</td>
+                <td style="font-size:0.82rem;max-width:260px;">${escapeHtml(itemsText)}${formatMetaLine(s)}</td>
                 <td><span class="role-pill">${escapeHtml((s.paymentMethod || "cash").toUpperCase())}</span></td>
                 <td><strong>₹${Number(s.total).toLocaleString("en-IN")}</strong></td>
                 <td>${escapeHtml(new Date(s.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }))}</td>
@@ -80,7 +95,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                   <span>Payment: <strong style="color:var(--text-active);">${escapeHtml((s.paymentMethod || "cash").toUpperCase())}</strong></span>
                   <span>${escapeHtml(dateStr)}</span>
                 </div>
-                <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(itemsText)}</div>
+                <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(itemsText)}${formatMetaLine(s)}</div>
                 <div class="mobile-data-card-actions">
                   <button type="button" class="btn-invoice-link" data-edit-sale="${Number(s.id)}"><i class="fa-solid fa-pen"></i> Edit</button>
                   <a class="btn-invoice-link" href="/invoice.html?invoiceNumber=${encodeURIComponent(s.invoiceNumber)}" target="_blank"><i class="fa-solid fa-file-invoice"></i> GST Invoice</a>
@@ -143,17 +158,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Payment Method",
       "Subtotal",
       "Discount",
-      "Taxable Value (Excl 12% GST)",
-      "CGST (6%)",
-      "SGST (6%)",
+      "GST Rate (%)",
+      "Taxable Value",
+      "CGST",
+      "SGST",
       "Grand Total",
     ];
     const escCsv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = loadedSales.map((s) => {
       const total = Number(s.total || 0);
-      const taxable = Math.round((total / 1.12) * 100) / 100;
-      const gst = Math.round((total - taxable) * 100) / 100;
-      const half = Math.round((gst / 2) * 100) / 100;
+      const rate = Number(s.gst?.ratePercent ?? s.gstRate ?? 0);
+      const taxable = Number(s.gst?.taxableValue ?? total);
+      const cgst = Number(s.gst?.cgst ?? 0);
+      const sgst = Number(s.gst?.sgst ?? 0);
       return [
         s.invoiceNumber,
         new Date(s.createdAt).toLocaleString("en-IN"),
@@ -162,9 +179,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         (s.paymentMethod || "cash").toUpperCase(),
         Number(s.subtotal || total),
         Number(s.discount || 0),
+        rate,
         taxable,
-        half,
-        half,
+        cgst,
+        sgst,
         total,
       ]
         .map(escCsv)

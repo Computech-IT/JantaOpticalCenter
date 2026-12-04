@@ -9,10 +9,78 @@ function generateInvoiceNumber() {
   return `INV-${d}-${rand}`;
 }
 
+function computeBillGstSummary(items, discount = 0, fallbackRate = 0, isLegacyInclusive = false) {
+  const subtotal = items.reduce((s, i) => s + Number(i.lineTotal || 0), 0);
+  const safeDiscount = Math.min(subtotal, Math.max(0, Number(discount || 0)));
+  const netBase = Math.max(0, subtotal - safeDiscount);
+  const ratio = subtotal > 0 ? netBase / subtotal : 1;
+
+  if (isLegacyInclusive) {
+    const taxableValue = Math.round((netBase / (1 + fallbackRate / 100)) * 100) / 100;
+    const totalGst = Math.round((netBase - taxableValue) * 100) / 100;
+    const halfGst = Math.round((totalGst / 2) * 100) / 100;
+    return {
+      charged: totalGst > 0,
+      ratePercent: totalGst > 0 ? fallbackRate : 0,
+      taxableValue,
+      cgst: halfGst,
+      sgst: halfGst,
+      totalGst,
+      payableTotal: Math.round(netBase * 100) / 100,
+    };
+  }
+
+  let gstSum = 0;
+  const distinctNonZeroRates = new Set();
+
+  for (const item of items) {
+    const netTaxableLine = Number(item.lineTotal || 0) * ratio;
+    const rawRate = item.gstRate !== undefined && item.gstRate !== null ? Number(item.gstRate) : fallbackRate;
+    const rate = Math.max(0, rawRate);
+    if (rate > 0) {
+      distinctNonZeroRates.add(rate);
+      gstSum += netTaxableLine * (rate / 100);
+    }
+  }
+
+  const taxableValue = Math.round(netBase * 100) / 100;
+  const totalGst = Math.round(gstSum * 100) / 100;
+  const halfGst = Math.round((totalGst / 2) * 100) / 100;
+  const payableTotal = Math.round((taxableValue + totalGst) * 100) / 100;
+
+  let ratePercent = 0;
+  if (totalGst > 0) {
+    if (distinctNonZeroRates.size === 1) {
+      ratePercent = [...distinctNonZeroRates][0];
+    } else if (taxableValue > 0) {
+      ratePercent = Math.round((totalGst / taxableValue) * 100 * 10) / 10;
+    }
+  }
+
+  return {
+    charged: totalGst > 0,
+    ratePercent,
+    taxableValue,
+    cgst: halfGst,
+    sgst: halfGst,
+    totalGst,
+    payableTotal,
+  };
+}
+
 async function createSale(req, res, next) {
   try {
-    const { customerName, customerPhone, items, discount, paymentMethod, prescription, notes } =
-      req.body;
+    const {
+      customerName,
+      customerPhone,
+      items,
+      discount,
+      paymentMethod,
+      chargeGst = true,
+      fallbackGstRate = 12,
+      prescription,
+      notes,
+    } = req.body;
 
     const saleOutcome = await db.withTransaction(async (tx) => {
       let subtotal = 0;
@@ -21,11 +89,13 @@ async function createSale(req, res, next) {
       for (const item of items) {
         let unitFramePrice = Number(item.unitPrice || 0);
         let productName = item.name || "Custom Eyewear";
+        let prodGstRate = null;
 
         if (item.productId) {
-          const prod = await tx.getOne("SELECT id, name, price, stock FROM products WHERE id = ?", [
-            item.productId,
-          ]);
+          const prod = await tx.getOne(
+            "SELECT id, name, price, stock, gst_rate FROM products WHERE id = ?",
+            [item.productId]
+          );
           if (!prod) {
             const err = new Error(`Product ID ${item.productId} not found.`);
             err.statusCode = 400;
@@ -33,13 +103,22 @@ async function createSale(req, res, next) {
           }
           unitFramePrice = Number(prod.price);
           productName = prod.name;
+          if (prod.gst_rate !== null && prod.gst_rate !== undefined && prod.gst_rate !== "") {
+            prodGstRate = Number(prod.gst_rate);
+          }
 
           // Atomic stock decrement safe under concurrent POS requests
           const stockSql = db.isMysql
             ? "UPDATE products SET stock = GREATEST(0, COALESCE(stock, 0) - ?) WHERE id = ?"
             : "UPDATE products SET stock = MAX(0, COALESCE(stock, 0) - ?) WHERE id = ?";
           await tx.execute(stockSql, [item.qty, prod.id]);
+        } else if (item.gstRate !== null && item.gstRate !== undefined) {
+          prodGstRate = Number(item.gstRate);
         }
+
+        // If GST is provided on inventory item, always honor it; otherwise use billing toggle
+        const effectiveGstRate =
+          prodGstRate !== null ? prodGstRate : chargeGst ? Number(fallbackGstRate || 0) : 0;
 
         const lens = LENS_PACKAGES[item.lensPackage || "frame_only"] || LENS_PACKAGES.frame_only;
         const unitPrice = unitFramePrice + lens.price;
@@ -53,6 +132,8 @@ async function createSale(req, res, next) {
           lensPackage: item.lensPackage || "frame_only",
           lensLabel: lens.label,
           lensPrice: lens.price,
+          gstRate: effectiveGstRate,
+          hasInventoryGst: prodGstRate !== null,
           unitPrice,
           qty: item.qty,
           lineTotal,
@@ -60,13 +141,14 @@ async function createSale(req, res, next) {
       }
 
       const safeDiscount = Math.min(subtotal, Math.max(0, Number(discount || 0)));
-      const total = Math.max(0, subtotal - safeDiscount);
+      const gst = computeBillGstSummary(billedItems, safeDiscount, 0, false);
+      const total = gst.payableTotal;
       const invoiceNumber = generateInvoiceNumber();
       const now = new Date().toISOString();
 
       const result = await tx.execute(
-        `INSERT INTO sales (invoice_number, customer_name, customer_phone, items_json, prescription_json, subtotal, discount, total, payment_method, notes, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sales (invoice_number, customer_name, customer_phone, items_json, prescription_json, subtotal, discount, total, charge_gst, gst_rate, gst_amount, payment_method, notes, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           invoiceNumber,
           customerName,
@@ -76,6 +158,9 @@ async function createSale(req, res, next) {
           subtotal,
           safeDiscount,
           total,
+          gst.charged ? 1 : 0,
+          gst.ratePercent,
+          gst.totalGst,
           paymentMethod || "cash",
           notes || "",
           req.user?.username || "staff",
@@ -94,6 +179,7 @@ async function createSale(req, res, next) {
         subtotal,
         discount: safeDiscount,
         total,
+        gst,
         paymentMethod: paymentMethod || "cash",
         createdAt: now,
       };
@@ -137,6 +223,11 @@ async function listSales(req, res, next) {
       try {
         prescription = r.prescription_json ? JSON.parse(r.prescription_json) : null;
       } catch {}
+
+      const total = Number(r.total || 0);
+      const isLegacy = (r.gst_amount === null || r.gst_amount === undefined) && items.every((i) => i.gstRate === undefined);
+      const gst = computeBillGstSummary(items, r.discount || 0, isLegacy ? 12 : Number(r.gst_rate ?? 0), isLegacy);
+
       return {
         id: r.id,
         invoiceNumber: r.invoice_number,
@@ -146,7 +237,11 @@ async function listSales(req, res, next) {
         prescription,
         subtotal: Number(r.subtotal || 0),
         discount: Number(r.discount || 0),
-        total: Number(r.total || 0),
+        total,
+        chargeGst: r.charge_gst !== 0,
+        gstRate: r.gst_rate !== null && r.gst_rate !== undefined ? Number(r.gst_rate) : gst.ratePercent,
+        gstAmount: r.gst_amount !== null && r.gst_amount !== undefined ? Number(r.gst_amount) : gst.totalGst,
+        gst,
         paymentMethod: r.payment_method || "cash",
         notes: r.notes || "",
         createdBy: r.created_by || "staff",
@@ -157,6 +252,7 @@ async function listSales(req, res, next) {
     const summary = {
       count: sales.length,
       totalRevenue: sales.reduce((sum, s) => sum + s.total, 0),
+      totalGst: Math.round(sales.reduce((sum, s) => sum + (s.gstAmount || 0), 0) * 100) / 100,
       days,
     };
 
@@ -180,18 +276,33 @@ async function updateSale(req, res, next) {
       discount !== undefined
         ? Math.min(subtotal, Math.max(0, Number(discount)))
         : Number(existing.discount || 0);
-    const total = Math.max(0, subtotal - safeDiscount);
     const now = new Date().toISOString();
+
+    let items = [];
+    try {
+      items = JSON.parse(existing.items_json || "[]");
+    } catch {}
+    const isLegacy =
+      (existing.gst_amount === null || existing.gst_amount === undefined) &&
+      items.every((i) => i.gstRate === undefined);
+    const gst = computeBillGstSummary(
+      items,
+      safeDiscount,
+      isLegacy ? 12 : Number(existing.gst_rate ?? 0),
+      isLegacy
+    );
+    const total = gst.payableTotal;
 
     await db.execute(
       `UPDATE sales
-       SET customer_name = ?, customer_phone = ?, discount = ?, total = ?, payment_method = ?, notes = ?, updated_at = ?
+       SET customer_name = ?, customer_phone = ?, discount = ?, total = ?, gst_amount = ?, payment_method = ?, notes = ?, updated_at = ?
        WHERE id = ?`,
       [
         customerName ?? existing.customer_name,
         customerPhone ?? existing.customer_phone,
         safeDiscount,
         total,
+        gst.totalGst,
         paymentMethod ?? existing.payment_method,
         notes ?? existing.notes,
         now,
@@ -199,7 +310,7 @@ async function updateSale(req, res, next) {
       ]
     );
 
-    res.json({ success: true, total, discount: safeDiscount });
+    res.json({ success: true, total, discount: safeDiscount, gst });
   } catch (err) {
     next(err);
   }
@@ -232,9 +343,15 @@ async function getSaleInvoice(req, res, next) {
     } catch {}
 
     const total = Number(sale.total || 0);
-    const taxableValue = Math.round((total / 1.12) * 100) / 100;
-    const totalGst = Math.round((total - taxableValue) * 100) / 100;
-    const halfGst = Math.round((totalGst / 2) * 100) / 100;
+    const isLegacy =
+      (sale.gst_amount === null || sale.gst_amount === undefined) &&
+      items.every((i) => i.gstRate === undefined);
+    const gst = computeBillGstSummary(
+      items,
+      sale.discount || 0,
+      isLegacy ? 12 : Number(sale.gst_rate ?? 0),
+      isLegacy
+    );
 
     res.json({
       orderNumber: sale.invoice_number,
@@ -249,12 +366,8 @@ async function getSaleInvoice(req, res, next) {
       discount: Number(sale.discount || 0),
       shippingFee: 0,
       total,
-      gst: {
-        ratePercent: 12,
-        taxableValue,
-        cgst: halfGst,
-        sgst: halfGst,
-      },
+      gst,
+      notes: sale.notes || "",
       createdAt: sale.created_at,
     });
   } catch (err) {

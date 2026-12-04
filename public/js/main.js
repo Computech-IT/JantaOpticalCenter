@@ -680,7 +680,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   whatsappOrderBtn?.addEventListener("click", () => {
     if (cart.length === 0) return showToast("Your cart is empty!");
-    let msg = "*New Order — Janta Optical Centre*\n----------------------------------\n";
+    let msg = "*New Order — Janta Optical Eye Care*\n----------------------------------\n";
     let subtotal = 0;
     cart.forEach((item, idx) => {
       const lens = LENS_PACKAGES[item.lensPackage] || LENS_PACKAGES.frame_only;
@@ -943,7 +943,7 @@ document.addEventListener("DOMContentLoaded", () => {
               key: rzpOrder.keyId,
               amount: rzpOrder.amount,
               currency: rzpOrder.currency,
-              name: "Janta Optical Centre",
+              name: "Janta Optical Eye Care",
               description: `Order ${data.orderNumber}`,
               order_id: rzpOrder.razorpayOrderId,
               prefill: { name: payload.name, email: payload.email, contact: payload.phone },

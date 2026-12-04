@@ -29,6 +29,10 @@ const productBodySchema = z.object({
   frame_material: z.string().trim().max(64).optional().default("Acetate"),
   frame_size: z.enum(["Small", "Medium", "Large"]).optional().default("Medium"),
   stock: z.coerce.number().int().min(0).max(10000).optional().default(25),
+  gst_rate: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z.number().min(0).max(28).nullable().optional().default(null)
+  ),
 });
 
 const LENS_PACKAGES = {
@@ -59,13 +63,14 @@ const createOrderSchema = z.object({
   paymentMethod: z.enum(["cod", "whatsapp", "upi", "razorpay"]).optional().default("cod"),
   prescription: z
     .object({
-      od_sph: z.string().max(16).optional(),
+      od_sph: z.string().max(64).optional(),
       od_cyl: z.string().max(16).optional(),
       od_axis: z.string().max(16).optional(),
-      os_sph: z.string().max(16).optional(),
+      os_sph: z.string().max(64).optional(),
       os_cyl: z.string().max(16).optional(),
       os_axis: z.string().max(16).optional(),
       pd: z.string().max(16).optional(),
+      notes: z.string().trim().max(500).optional(),
     })
     .optional(),
   items: z.array(orderItemSchema).min(1, "Cart cannot be empty").max(30),
@@ -136,6 +141,10 @@ const saleItemSchema = z.object({
     .enum(["frame_only", "single_vision", "blue_cut", "progressive"])
     .optional()
     .default("frame_only"),
+  gstRate: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z.number().min(0).max(28).nullable().optional().default(null)
+  ),
 });
 
 const createSaleSchema = z.object({
@@ -143,16 +152,19 @@ const createSaleSchema = z.object({
   customerPhone: z.string().trim().max(22).optional().default(""),
   discount: z.coerce.number().min(0).max(500000).optional().default(0),
   paymentMethod: z.enum(["cash", "upi", "card"]).optional().default("cash"),
+  chargeGst: z.boolean().optional().default(true),
+  fallbackGstRate: z.coerce.number().min(0).max(28).optional().default(12),
   notes: z.string().trim().max(1000).optional().default(""),
   prescription: z
     .object({
-      od_sph: z.string().max(16).optional(),
+      od_sph: z.string().max(64).optional(),
       od_cyl: z.string().max(16).optional(),
       od_axis: z.string().max(16).optional(),
-      os_sph: z.string().max(16).optional(),
+      os_sph: z.string().max(64).optional(),
       os_cyl: z.string().max(16).optional(),
       os_axis: z.string().max(16).optional(),
       pd: z.string().max(16).optional(),
+      notes: z.string().trim().max(500).optional(),
     })
     .optional(),
   items: z.array(saleItemSchema).min(1, "Add at least one item to bill").max(30),

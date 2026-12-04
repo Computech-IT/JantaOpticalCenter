@@ -1,5 +1,5 @@
 /* ==========================================================================
-   JANTA OPTICAL CENTRE — FLAGSHIP STOREFRONT DESIGN SYSTEM
+   JANTA OPTICAL EYE CARE — FLAGSHIP STOREFRONT DESIGN SYSTEM
    Crafted for Desktop Luxury & Native Mobile Commerce Ergonomics
    ========================================================================== */
 
@@ -827,7 +827,8 @@ body.home-enterprise .footer-bottom {
 
   body.home-enterprise .logo-text {
     display: block !important;
-    font-size: 1.05rem !important;
+    font-size: clamp(0.84rem, 3.7vw, 1.02rem) !important;
+    white-space: nowrap;
   }
 
   body.home-enterprise .nav-actions {

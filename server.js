@@ -5,7 +5,7 @@ const { runMigrations } = require("./src/db/migrations");
 
 // Start listening immediately so PaaS/Passenger reverse proxies never return 503
 const server = app.listen(env.PORT, () => {
-  console.log(`[Server] Janta Optical Center running on port ${env.PORT} (${env.NODE_ENV})`);
+  console.log(`[Server] Janta Optical Eye Care running on port ${env.PORT} (${env.NODE_ENV})`);
 });
 
 // Prevent upstream proxy 502s (Nginx/ALB/Cloudflare keep-alive race)

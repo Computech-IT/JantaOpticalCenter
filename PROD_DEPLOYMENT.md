@@ -1,6 +1,6 @@
 # Production Deployment Guide (Hostinger)
 
-This guide explains how to migrate Janta Optical Center from local SQLite to Hostinger MySQL.
+This guide explains how to migrate Janta Optical Eye Care from local SQLite to Hostinger MySQL.
 
 ## 1. Local Data Export
 I have created a script `scripts/export_to_mysql.js` that converts your local SQLite data into a MySQL-compatible `.sql` file.

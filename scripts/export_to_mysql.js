@@ -14,7 +14,7 @@ console.log("🚀 Starting full enterprise database export...\n");
 
 const db = new sqlite3.Database(dbPath);
 
-let sqlOutput = `-- Janta Optical Centre MySQL Database Dump
+let sqlOutput = `-- Janta Optical Eye Care MySQL Database Dump
 -- Generated on ${new Date().toISOString()}
 -- Compatible with Hostinger MySQL / MariaDB (phpMyAdmin)
 
@@ -37,6 +37,7 @@ CREATE TABLE \`products\` (
   \`frame_material\` varchar(64) DEFAULT 'Acetate',
   \`frame_size\` varchar(32) DEFAULT 'Medium',
   \`stock\` int(11) DEFAULT 25,
+  \`gst_rate\` decimal(5,2) DEFAULT NULL,
   \`is_active\` int(11) DEFAULT 1,
   \`created_at\` text,
   PRIMARY KEY (\`id\`)
@@ -129,9 +130,12 @@ CREATE TABLE \`sales\` (
   \`customer_phone\` varchar(20) DEFAULT NULL,
   \`items_json\` longtext NOT NULL,
   \`prescription_json\` text,
-  \`subtotal\` int(11) NOT NULL DEFAULT 0,
-  \`discount\` int(11) NOT NULL DEFAULT 0,
-  \`total\` int(11) NOT NULL DEFAULT 0,
+  \`subtotal\` decimal(10,2) NOT NULL DEFAULT 0,
+  \`discount\` decimal(10,2) NOT NULL DEFAULT 0,
+  \`total\` decimal(10,2) NOT NULL DEFAULT 0,
+  \`charge_gst\` int(11) DEFAULT 1,
+  \`gst_rate\` decimal(5,2) DEFAULT NULL,
+  \`gst_amount\` decimal(10,2) DEFAULT 0,
   \`payment_method\` varchar(32) DEFAULT 'cash',
   \`notes\` text,
   \`created_by\` varchar(50) DEFAULT NULL,
@@ -162,16 +166,16 @@ function escapeSQL(str) {
 
 function isTestRow(tableName, row) {
   if (tableName === "admins") {
-    return /^(mgr_|test_super_)/.test(String(row.username || ""));
+    return /^(mgr_|test_super_|sess_admin_|gst_admin_)/.test(String(row.username || ""));
   }
   if (tableName === "customers") {
-    return /^(cust_|order_|val_|inv_|rxchk_|priv_)/.test(String(row.email || ""));
+    return /^(cust_|order_|val_|inv_|rxchk_|priv_|sess_cust_)/.test(String(row.email || ""));
   }
   if (tableName === "orders") {
     return ["Test Customer", "Invoice Tester", "Val Tester", "Rx Checkout Customer"].includes(row.customer_name);
   }
   if (tableName === "sales") {
-    return row.customer_name === "Walk-In POS Buyer";
+    return ["Walk-In POS Buyer", "Non-GST Buyer", "GST 12 Buyer", "Tax 18 Buyer"].includes(row.customer_name);
   }
   return false;
 }

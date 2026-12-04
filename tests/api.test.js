@@ -13,7 +13,7 @@ function request(path, options = {}) {
   return fetch(`${baseUrl}${path}`, options);
 }
 
-describe("Janta Optical Centre Enterprise API", () => {
+describe("Janta Optical Eye Care Enterprise API", () => {
   before(async () => {
     await runMigrations();
     await new Promise((resolve) => {
@@ -432,7 +432,8 @@ describe("Janta Optical Centre Enterprise API", () => {
     assert.equal(saleRes.status, 201);
     const sale = await saleRes.json();
     assert.ok(sale.invoiceNumber.startsWith("INV-"));
-    assert.equal(sale.total, prods[0].price + 600 - 200);
+    const expectedNet = prods[0].price + 600 - 200;
+    assert.equal(sale.total, Math.round(expectedNet * 1.12 * 100) / 100);
 
     const invRes = await request(`/api/admin/sales/${sale.invoiceNumber}/invoice`, {
       headers: { Authorization: `Bearer ${mgrToken}` },
@@ -614,5 +615,125 @@ describe("Janta Optical Centre Enterprise API", () => {
     assert.equal(custIdleRes.status, 401);
     const custIdleBody = await custIdleRes.json();
     assert.equal(custIdleBody.code, "SESSION_IDLE_TIMEOUT");
+  });
+
+  it("Product GST rate & optional POS GST billing (chargeGst on/off) work accurately", async () => {
+    const bcrypt = require("bcryptjs");
+    const adminUser = `gst_admin_${Date.now()}`;
+    const adminPass = "GstTestPass123!";
+    await db.execute(
+      "INSERT INTO admins (username, full_name, role, is_active, password_hash, created_at) VALUES (?, ?, 'super_admin', 1, ?, ?)",
+      [adminUser, "GST Admin", bcrypt.hashSync(adminPass, 10), new Date().toISOString()]
+    );
+
+    const loginRes = await request("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: adminUser, password: adminPass }),
+    });
+    const { token } = await loginRes.json();
+
+    // 1. Add product WITH 18% GST and one WITHOUT GST rate
+    const fdWithGst = new FormData();
+    fdWithGst.append("name", "Sunglass 18% GST");
+    fdWithGst.append("price", "1000");
+    fdWithGst.append("category", "sunglasses");
+    fdWithGst.append("gst_rate", "18");
+
+    const create18 = await request("/api/admin/products", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: fdWithGst,
+    });
+    assert.equal(create18.status, 201);
+    const prod18 = (await create18.json()).product;
+    assert.equal(prod18.gst_rate, 18);
+
+    const fdNoGst = new FormData();
+    fdNoGst.append("name", "Frame Opt GST");
+    fdNoGst.append("price", "1000");
+    fdNoGst.append("gst_rate", "");
+
+    const createOpt = await request("/api/admin/products", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: fdNoGst,
+    });
+    assert.equal(createOpt.status, 201);
+    const prodOpt = (await createOpt.json()).product;
+    assert.equal(prodOpt.gst_rate, null);
+
+    // 2. POS sale for item WITHOUT inventory GST with chargeGst: false -> 0% GST
+    const nonGstSaleRes = await request("/api/admin/sales", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        customerName: "Non-GST Buyer",
+        chargeGst: false,
+        items: [{ productId: prodOpt.id, qty: 1, lensPackage: "frame_only" }],
+      }),
+    });
+    assert.equal(nonGstSaleRes.status, 201);
+    const nonGstSale = await nonGstSaleRes.json();
+    assert.equal(nonGstSale.gst.charged, false);
+    assert.equal(nonGstSale.gst.ratePercent, 0);
+    assert.equal(nonGstSale.gst.cgst, 0);
+    assert.equal(nonGstSale.gst.taxableValue, 1000);
+    assert.equal(nonGstSale.total, 1000);
+
+    const nonGstInv = await request(`/api/admin/sales/${nonGstSale.invoiceNumber}/invoice`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(nonGstInv.status, 200);
+    const nonGstInvJson = await nonGstInv.json();
+    assert.equal(nonGstInvJson.gst.ratePercent, 0);
+    assert.equal(nonGstInvJson.gst.cgst, 0);
+    assert.equal(nonGstInvJson.total, 1000);
+
+    // 2b. POS sale for item WITHOUT inventory GST with chargeGst: true & 12% rate -> adds 12% GST to payable
+    const gst12SaleRes = await request("/api/admin/sales", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        customerName: "GST 12 Buyer",
+        chargeGst: true,
+        fallbackGstRate: 12,
+        items: [{ productId: prodOpt.id, qty: 1, lensPackage: "frame_only" }],
+      }),
+    });
+    assert.equal(gst12SaleRes.status, 201);
+    const gst12Sale = await gst12SaleRes.json();
+    assert.equal(gst12Sale.gst.charged, true);
+    assert.equal(gst12Sale.gst.ratePercent, 12);
+    assert.equal(gst12Sale.gst.taxableValue, 1000);
+    assert.equal(gst12Sale.gst.cgst, 60);
+    assert.equal(gst12Sale.gst.sgst, 60);
+    assert.equal(gst12Sale.total, 1120);
+
+    // 3. POS sale for item WITH inventory 18% GST -> uses 18% even when chargeGst is false and adds 18% to payable
+    const gst18SaleRes = await request("/api/admin/sales", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        customerName: "Tax 18 Buyer",
+        chargeGst: false,
+        items: [{ productId: prod18.id, qty: 1, lensPackage: "frame_only" }],
+      }),
+    });
+    assert.equal(gst18SaleRes.status, 201);
+    const gst18Sale = await gst18SaleRes.json();
+    assert.equal(gst18Sale.gst.charged, true);
+    assert.equal(gst18Sale.gst.ratePercent, 18);
+    assert.equal(gst18Sale.gst.taxableValue, 1000);
+    assert.equal(gst18Sale.gst.cgst, 90);
+    assert.equal(gst18Sale.gst.sgst, 90);
+    assert.equal(gst18Sale.total, 1180);
+
+    // Clean up test records
+    await request(`/api/admin/sales/${nonGstSale.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+    await request(`/api/admin/sales/${gst12Sale.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+    await request(`/api/admin/sales/${gst18Sale.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+    await request(`/api/admin/products/${prod18.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+    await request(`/api/admin/products/${prodOpt.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
   });
 });

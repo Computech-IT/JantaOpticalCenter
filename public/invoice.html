@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <title>Tax Invoice | Janta Optical Centre</title>
+  <title>Tax Invoice | Janta Optical Eye Care</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <style>
     body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 24px; }
@@ -62,14 +62,18 @@
         return;
       }
 
+      const hasGst = Number(inv.gst?.cgst || 0) > 0 || Number(inv.gst?.sgst || 0) > 0;
+      const gstRate = Number(inv.gst?.ratePercent ?? 0);
+      const halfGstRate = gstRate / 2;
+
       box.innerHTML = `
         <div class="inv-header">
           <div class="inv-title">
-            <h1>Janta Optical Centre</h1>
-            <p style="margin:4px 0 0;color:#475569;font-size:13px;">Pakyong, East Sikkim — 737106, India<br>GSTIN: Applied / Retail Optical Invoice</p>
+            <h1>Janta Optical Eye Care</h1>
+            <p style="margin:4px 0 0;color:#475569;font-size:13px;">Pakyong, East Sikkim — 737106, India<br>${hasGst ? "GSTIN: Applied / Retail Optical Tax Invoice" : "Retail Optical Bill of Supply"}</p>
           </div>
           <div class="inv-meta">
-            <strong>TAX INVOICE</strong><br>
+            <strong>${hasGst ? "TAX INVOICE" : "RETAIL INVOICE"}</strong><br>
             Order #: <strong>${esc(inv.orderNumber)}</strong><br>
             Date: ${esc(new Date(inv.createdAt).toLocaleDateString("en-IN"))}<br>
             Status: ${esc(inv.status.toUpperCase())} (${esc(inv.paymentStatus.toUpperCase())})
@@ -85,6 +89,7 @@
           <div>
             <strong>Payment Method:</strong><br>
             ${esc(inv.paymentMethod.toUpperCase())}
+            ${inv.notes ? `<br><br><strong>Remarks:</strong><br>${esc(inv.notes)}` : ""}
           </div>
         </div>
         <table>
@@ -99,7 +104,7 @@
           <tbody>
             ${inv.items.map(i => `
               <tr>
-                <td><strong>${esc(i.name)}</strong><br><small style="color:#64748b">${esc(i.lensLabel || "Frame Only")}</small></td>
+                <td><strong>${esc(i.name)}</strong><br><small style="color:#64748b">${esc(i.lensLabel || "Frame Only")}${i.gstRate !== undefined && i.gstRate !== null ? ` • GST ${Number(i.gstRate)}%` : ""}</small></td>
                 <td class="text-right">${Number(i.qty)}</td>
                 <td class="text-right">₹${Number(i.unitPrice).toLocaleString("en-IN")}</td>
                 <td class="text-right">₹${Number(i.lineTotal).toLocaleString("en-IN")}</td>
@@ -108,9 +113,17 @@
           </tbody>
         </table>
         <div class="totals">
-          <div class="totals-row"><span>Taxable Value (Excl. 12% GST)</span><span>₹${inv.gst.taxableValue.toLocaleString("en-IN")}</span></div>
-          <div class="totals-row"><span>CGST (6%)</span><span>₹${inv.gst.cgst.toLocaleString("en-IN")}</span></div>
-          <div class="totals-row"><span>SGST (6%)</span><span>₹${inv.gst.sgst.toLocaleString("en-IN")}</span></div>
+          ${inv.subtotal !== undefined && (inv.discount > 0 || (hasGst && Number(inv.subtotal) !== Number(inv.gst?.taxableValue))) ? `<div class="totals-row"><span>Subtotal</span><span>₹${Number(inv.subtotal).toLocaleString("en-IN")}</span></div>` : ""}
+          ${inv.discount > 0 ? `<div class="totals-row"><span>Discount</span><span>-₹${Number(inv.discount).toLocaleString("en-IN")}</span></div>` : ""}
+          ${
+            hasGst
+              ? `
+                <div class="totals-row"><span>${inv.subtotal !== undefined && Number(inv.subtotal) - Number(inv.discount || 0) === Number(inv.gst.taxableValue) ? "Taxable Value" : `Taxable Value (Excl. ${gstRate}% GST)`}</span><span>₹${Number(inv.gst.taxableValue).toLocaleString("en-IN")}</span></div>
+                <div class="totals-row"><span>CGST (${halfGstRate}%)</span><span>₹${Number(inv.gst.cgst).toLocaleString("en-IN")}</span></div>
+                <div class="totals-row"><span>SGST (${halfGstRate}%)</span><span>₹${Number(inv.gst.sgst).toLocaleString("en-IN")}</span></div>
+              `
+              : `<div class="totals-row"><span>GST (0% / Non-GST Bill)</span><span>₹0</span></div>`
+          }
           <div class="totals-row"><span>Shipping</span><span>${inv.shippingFee === 0 ? "FREE" : "₹" + inv.shippingFee}</span></div>
           <div class="totals-row grand"><span>Grand Total</span><span>₹${inv.total.toLocaleString("en-IN")}</span></div>
         </div>

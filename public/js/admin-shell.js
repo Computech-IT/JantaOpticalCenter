@@ -1,5 +1,5 @@
 /**
- * Shared Enterprise Admin Shell for Janta Optical Centre
+ * Shared Enterprise Admin Shell for Janta Optical Eye Care
  * Handles Auth Session, Theme, Redesigned Enterprise Navbar, Mobile Drawer & Dock, Toasts & Confirm Modals.
  */
 (function () {
@@ -318,7 +318,7 @@
                 <div class="ent-brand-icon"><i class="fa-solid fa-glasses"></i></div>
                 <div class="ent-brand-text">
                   <div class="ent-brand-title-row">
-                    <strong>Janta Optical</strong>
+                    <strong>Janta Optical Eye Care</strong>
                     <span class="ent-env-pill">POS</span>
                   </div>
                   <span class="ent-mobile-page-label">${escapeHtml(activeItem?.label || "Portal")}</span>
@@ -383,7 +383,7 @@
           <div class="ent-brand">
             <div class="ent-brand-icon"><i class="fa-solid fa-glasses"></i></div>
             <div>
-              <strong style="font-size:1rem;">Janta Optical</strong>
+              <strong style="font-size:1rem;">Janta Optical Eye Care</strong>
               <div style="font-size:0.72rem;color:var(--text-muted);">Enterprise Portal</div>
             </div>
           </div>

@@ -1,4 +1,4 @@
-# Janta Optical Centre — Complete Website Workflow & Architecture Guide
+# Janta Optical Eye Care — Complete Website Workflow & Architecture Guide
 
 Welcome! Think of this guide as a walkthrough of how a modern, enterprise-grade e-commerce website works from the moment a customer types your website address into their browser all the way to storing an order in the database, taking payment, and printing a GST invoice.
 

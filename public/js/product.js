@@ -40,7 +40,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!res.ok) throw new Error("Product not found");
     const product = await res.json();
 
-    document.title = `${product.name} | Janta Optical Centre`;
+    document.title = `${product.name} | Janta Optical Eye Care`;
     if (breadcrumb) breadcrumb.textContent = product.name;
 
     const imgs = Array.isArray(product.images) ? product.images : [];

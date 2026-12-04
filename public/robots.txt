@@ -1,4 +1,4 @@
-# robots.txt for Janta Optical Centre
+# robots.txt for Janta Optical Eye Care
 # Allow all crawlers
 User-agent: *
 Allow: /

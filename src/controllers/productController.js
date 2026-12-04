@@ -16,6 +16,10 @@ function formatProduct(row) {
     frame_material: row.frame_material || "Acetate",
     frame_size: row.frame_size || "Medium",
     stock: row.stock ?? 25,
+    gst_rate:
+      row.gst_rate !== null && row.gst_rate !== undefined && row.gst_rate !== ""
+        ? Number(row.gst_rate)
+        : null,
     images: parseImageField(row.img),
   };
 }
@@ -111,15 +115,38 @@ async function getProduct(req, res, next) {
 
 async function createProduct(req, res, next) {
   try {
-    const { name, price, description, category, shape, gender, frame_material, frame_size, stock } =
-      req.body;
+    const {
+      name,
+      price,
+      description,
+      category,
+      shape,
+      gender,
+      frame_material,
+      frame_size,
+      stock,
+      gst_rate,
+    } = req.body;
     const filenames = req.files ? req.files.map((f) => f.filename).join(",") : "";
     const now = new Date().toISOString();
 
     const result = await db.execute(
-      `INSERT INTO products (name, price, description, img, category, shape, gender, frame_material, frame_size, stock, is_active, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-      [name, price, description, filenames, category, shape, gender, frame_material, frame_size, stock, now]
+      `INSERT INTO products (name, price, description, img, category, shape, gender, frame_material, frame_size, stock, gst_rate, is_active, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      [
+        name,
+        price,
+        description,
+        filenames,
+        category,
+        shape,
+        gender,
+        frame_material,
+        frame_size,
+        stock,
+        gst_rate ?? null,
+        now,
+      ]
     );
 
     const id = result.insertId;
@@ -143,8 +170,18 @@ async function updateProduct(req, res, next) {
     const existing = await db.getOne("SELECT * FROM products WHERE id = ?", [id]);
     if (!existing) return res.status(404).json({ error: "Product not found" });
 
-    const { name, price, description, category, shape, gender, frame_material, frame_size, stock } =
-      req.body;
+    const {
+      name,
+      price,
+      description,
+      category,
+      shape,
+      gender,
+      frame_material,
+      frame_size,
+      stock,
+      gst_rate,
+    } = req.body;
 
     let newImages = existing.img || "";
     if (req.files && req.files.length > 0) {
@@ -154,9 +191,22 @@ async function updateProduct(req, res, next) {
 
     await db.execute(
       `UPDATE products
-       SET name = ?, price = ?, description = ?, img = ?, category = ?, shape = ?, gender = ?, frame_material = ?, frame_size = ?, stock = ?
+       SET name = ?, price = ?, description = ?, img = ?, category = ?, shape = ?, gender = ?, frame_material = ?, frame_size = ?, stock = ?, gst_rate = ?
        WHERE id = ?`,
-      [name, price, description, newImages, category, shape, gender, frame_material, frame_size, stock, id]
+      [
+        name,
+        price,
+        description,
+        newImages,
+        category,
+        shape,
+        gender,
+        frame_material,
+        frame_size,
+        stock,
+        gst_rate === undefined ? existing.gst_rate ?? null : gst_rate,
+        id,
+      ]
     );
 
     const updated = await db.getOne("SELECT * FROM products WHERE id = ?", [id]);

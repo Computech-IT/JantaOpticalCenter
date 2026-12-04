@@ -1,2 +1,2 @@
 # JantaOpticalCenter
-Janta Optical Center
+Janta Optical Eye Care

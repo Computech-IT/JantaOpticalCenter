@@ -1,7 +1,7 @@
 {
   "name": "jantaopticalcenter",
   "version": "1.0.0",
-  "description": "Janta Optical Center",
+  "description": "Janta Optical Eye Care",
   "main": "index.js",
   "scripts": {
     "test": "node --test tests/*.test.js",

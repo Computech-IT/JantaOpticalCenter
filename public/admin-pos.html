@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>POS &amp; GST Billing | Janta Optical</title>
+  <title>POS &amp; GST Billing | Janta Optical Eye Care</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -58,7 +58,8 @@
                 <h4>Current GST Bill</h4>
                 <small id="pos-bill-count" style="color:var(--text-muted);">0 items</small>
               </div>
-              <button type="button" id="pos-clear-bill" class="btn-invoice-link" style="background:rgba(239,68,68,0.16);color:#f87171;">Clear</button>
+              <button type="button" id="pos-clear-bill" class="btn-invoice-link"
+                style="background:rgba(239,68,68,0.16);color:#f87171;">Clear</button>
             </div>
 
             <div class="form-row" style="margin-top:0.75rem;">
@@ -68,12 +69,13 @@
               </div>
               <div class="input-group" style="margin-bottom:0.65rem;">
                 <label for="pos-cust-phone">Phone</label>
-                <input type="tel" id="pos-cust-phone" placeholder="+91 98765 43210">
+                <input type="tel" id="pos-cust-phone" placeholder="+91 98765 43210" maxlength="10">
               </div>
             </div>
 
             <div id="pos-items-list" class="pos-items-list">
-              <p style="color:var(--text-muted);font-size:0.85rem;text-align:center;padding:1.25rem 0;">Tap any frame to add it to the bill.</p>
+              <p style="color:var(--text-muted);font-size:0.85rem;text-align:center;padding:1.25rem 0;">Tap any frame to
+                add it to the bill.</p>
             </div>
 
             <button type="button" id="pos-rx-toggle" class="pos-rx-toggle">
@@ -91,15 +93,23 @@
                   <input type="text" id="pos-os" placeholder="e.g. -1.50 / -0.25">
                 </div>
               </div>
+              <div class="input-group" style="margin-bottom:0.5rem;">
+                <label for="pos-rx-notes">Remarks / Rx Notes (Optional)</label>
+                <textarea id="pos-rx-notes" rows="2" maxlength="500" placeholder="Optional remarks (e.g. PD 62mm, lens tint, bifocal add, urgent pickup...)"></textarea>
+              </div>
             </div>
 
             <div style="margin-top:0.75rem;">
-              <label style="font-size:0.78rem;color:var(--text-muted);display:block;margin-bottom:0.4rem;">Payment Method</label>
+              <label style="font-size:0.78rem;color:var(--text-muted);display:block;margin-bottom:0.4rem;">Payment
+                Method</label>
               <input type="hidden" id="pos-payment" value="cash">
               <div class="pos-pay-pills" id="pos-pay-pills">
-                <button type="button" class="pos-pay-pill active" data-pos-pay="cash"><i class="fa-solid fa-money-bill-wave"></i> Cash</button>
-                <button type="button" class="pos-pay-pill" data-pos-pay="upi"><i class="fa-solid fa-qrcode"></i> UPI</button>
-                <button type="button" class="pos-pay-pill" data-pos-pay="card"><i class="fa-solid fa-credit-card"></i> Card</button>
+                <button type="button" class="pos-pay-pill active" data-pos-pay="cash"><i
+                    class="fa-solid fa-money-bill-wave"></i> Cash</button>
+                <button type="button" class="pos-pay-pill" data-pos-pay="upi"><i class="fa-solid fa-qrcode"></i>
+                  UPI</button>
+                <button type="button" class="pos-pay-pill" data-pos-pay="card"><i class="fa-solid fa-credit-card"></i>
+                  Card</button>
               </div>
             </div>
 
@@ -114,18 +124,37 @@
               </div>
             </div>
 
+            <!-- GST Billing Option (used when inventory item has no GST rate set) -->
+            <div style="margin-top:0.45rem;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:0.35rem;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--text-secondary);">GST Option <small id="pos-gst-hint" style="font-weight:400;color:var(--text-muted);">(if item has no GST)</small></label>
+                <select id="pos-gst-fallback-rate" style="width:auto;padding:2px 8px;font-size:0.76rem;" title="Default GST % when charging GST">
+                  <option value="5">5% GST</option>
+                  <option value="12" selected>12% GST</option>
+                  <option value="18">18% GST</option>
+                  <option value="28">28% GST</option>
+                </select>
+              </div>
+              <input type="hidden" id="pos-charge-gst" value="1">
+              <div class="pos-pay-pills" id="pos-gst-pills" style="grid-template-columns: 1fr 1fr;">
+                <button type="button" class="pos-pay-pill active" data-pos-gst="1"><i class="fa-solid fa-file-invoice"></i> Charge GST</button>
+                <button type="button" class="pos-pay-pill" data-pos-gst="0"><i class="fa-solid fa-ban"></i> No GST (0%)</button>
+              </div>
+            </div>
+
             <div class="pos-total-box">
               <div><span>Subtotal</span><strong id="pos-subtotal">₹0</strong></div>
               <div><span>Discount</span><strong id="pos-discount-display">₹0</strong></div>
-              <div class="pos-gst-rows">
-                <div><span>Taxable Value (Excl. 12% GST)</span><span id="pos-taxable">₹0</span></div>
-                <div><span>CGST (6%)</span><span id="pos-cgst">₹0</span></div>
-                <div><span>SGST (6%)</span><span id="pos-sgst">₹0</span></div>
+              <div class="pos-gst-rows" id="pos-gst-rows">
+                <div><span id="pos-taxable-label">Taxable Value</span><span id="pos-taxable">₹0</span></div>
+                <div><span id="pos-cgst-label">CGST (6%)</span><span id="pos-cgst">₹0</span></div>
+                <div><span id="pos-sgst-label">SGST (6%)</span><span id="pos-sgst">₹0</span></div>
               </div>
-              <div class="pos-grand"><span>Payable (Incl. 12% GST)</span><strong id="pos-total">₹0</strong></div>
+              <div class="pos-grand"><span id="pos-grand-label">Payable (Incl. 12% GST)</span><strong id="pos-total">₹0</strong></div>
             </div>
 
-            <button type="submit" id="pos-charge-btn" class="btn-primary" style="width:100%;margin-top:0.85rem;padding:0.9rem;">
+            <button type="submit" id="pos-charge-btn" class="btn-primary"
+              style="width:100%;margin-top:0.85rem;padding:0.9rem;">
               <i class="fa-solid fa-print"></i> Charge &amp; Print GST Invoice
             </button>
           </form>
@@ -140,7 +169,8 @@
       <div style="font-size:0.75rem;opacity:0.9;" id="pos-sticky-count">0 items in bill</div>
       <strong style="font-size:1.05rem;" id="pos-sticky-total">₹0</strong>
     </div>
-    <button type="button" id="pos-sticky-review-btn" class="btn-secondary" style="background:#fff;color:#4f46e5;font-weight:700;padding:0.55rem 0.9rem;border-radius:10px;">
+    <button type="button" id="pos-sticky-review-btn" class="btn-secondary"
+      style="background:#fff;color:#4f46e5;font-weight:700;padding:0.55rem 0.9rem;border-radius:10px;">
       Review &amp; Charge <i class="fa-solid fa-arrow-right"></i>
     </button>
   </div>

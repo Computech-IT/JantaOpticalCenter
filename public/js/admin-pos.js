@@ -80,6 +80,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       .map((p) => {
         const img = p.images?.[0] ? `/images/products/${encodeURIComponent(p.images[0])}` : "";
         const stock = Number(p.stock ?? 0);
+        const gstTag =
+          p.gst_rate !== null && p.gst_rate !== undefined && p.gst_rate !== ""
+            ? `GST ${Number(p.gst_rate)}%`
+            : "GST Opt.";
         return `
           <button type="button" class="pos-card" data-pos-add="${Number(p.id)}" ${stock <= 0 ? "disabled" : ""}>
             <div class="pos-card-img">
@@ -87,7 +91,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             </div>
             <div class="pos-card-body">
               <div class="pos-card-meta">
-                <span>${escapeHtml(p.sku || "")}</span>
+                <span>${escapeHtml(p.sku || "")} • ${gstTag}</span>
                 <span style="color:${stock <= 5 ? "#f59e0b" : "#10b981"};font-weight:600;">${stock > 0 ? `${stock} left` : "Out"}</span>
               </div>
               <strong>${escapeHtml(p.name)}</strong>
@@ -115,6 +119,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         productId: prod.id,
         name: prod.name,
         framePrice: Number(prod.price),
+        gstRate:
+          prod.gst_rate !== null && prod.gst_rate !== undefined && prod.gst_rate !== ""
+            ? Number(prod.gst_rate)
+            : null,
         lensPackage: "frame_only",
         qty: 1,
       });
@@ -131,8 +139,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const stickyTotal = document.getElementById("pos-sticky-total");
 
     const discount = Math.max(0, Number(document.getElementById("pos-discount")?.value || 0));
+    const chargeGst = document.getElementById("pos-charge-gst")?.value !== "0";
+    const fallbackGstRate = Number(document.getElementById("pos-gst-fallback-rate")?.value || 12);
+    const fallbackSelect = document.getElementById("pos-gst-fallback-rate");
+    if (fallbackSelect) fallbackSelect.disabled = !chargeGst;
+
     let subtotal = 0;
     let totalItems = 0;
+    let hasUnconfiguredGst = false;
 
     if (posCart.length === 0) {
       if (listEl) listEl.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;text-align:center;padding:1.25rem 0;">Tap any frame to add it to the bill.</p>';
@@ -144,10 +158,12 @@ document.addEventListener("DOMContentLoaded", async () => {
           const line = unit * item.qty;
           subtotal += line;
           totalItems += item.qty;
+          if (item.gstRate === null || item.gstRate === undefined) hasUnconfiguredGst = true;
+          const effectiveRate = item.gstRate !== null && item.gstRate !== undefined ? item.gstRate : chargeGst ? fallbackGstRate : 0;
           return `
             <div class="pos-item-row">
               <div style="flex:1;min-width:0;">
-                <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.name)}</strong>
+                <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.name)} <small style="font-weight:500;color:var(--text-muted);">(${effectiveRate}% GST)</small></strong>
                 <div class="pos-item-controls">
                   <button type="button" class="pos-qty-btn" data-pos-qty="${idx}" data-delta="-1">−</button>
                   <span style="font-weight:700;min-width:16px;text-align:center;">${item.qty}</span>
@@ -194,10 +210,49 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const safeDisc = Math.min(subtotal, discount);
-    const total = Math.max(0, subtotal - safeDisc);
-    const taxableValue = Math.round((total / 1.12) * 100) / 100;
-    const totalGst = Math.round((total - taxableValue) * 100) / 100;
+    const netBase = Math.max(0, subtotal - safeDisc);
+    const ratio = subtotal > 0 ? netBase / subtotal : 1;
+
+    let gstSum = 0;
+    const distinctRates = new Set();
+    for (const item of posCart) {
+      const lens = LENS_PRICES[item.lensPackage] || LENS_PRICES.frame_only;
+      const lineTotal = (item.framePrice + lens.price) * item.qty;
+      const netLine = lineTotal * ratio;
+      const rate =
+        item.gstRate !== null && item.gstRate !== undefined
+          ? Number(item.gstRate)
+          : chargeGst
+          ? fallbackGstRate
+          : 0;
+      if (rate > 0) {
+        distinctRates.add(rate);
+        gstSum += netLine * (rate / 100);
+      }
+    }
+
+    const taxableValue = Math.round(netBase * 100) / 100;
+    const totalGst = Math.round(gstSum * 100) / 100;
     const halfGst = Math.round((totalGst / 2) * 100) / 100;
+    const total = Math.round((taxableValue + totalGst) * 100) / 100;
+
+    let displayRate = 0;
+    if (totalGst > 0) {
+      displayRate =
+        distinctRates.size === 1
+          ? [...distinctRates][0]
+          : taxableValue > 0
+          ? Math.round((totalGst / taxableValue) * 100 * 10) / 10
+          : fallbackGstRate;
+    }
+
+    const gstHint = document.getElementById("pos-gst-hint");
+    if (gstHint) {
+      gstHint.textContent =
+        posCart.length > 0 && !hasUnconfiguredGst
+          ? "(items use product GST)"
+          : "(for items without GST)";
+    }
 
     if (countEl) countEl.textContent = `${totalItems} item${totalItems === 1 ? "" : "s"}`;
     if (mobileTabCount) mobileTabCount.textContent = String(totalItems);
@@ -206,6 +261,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.getElementById("pos-subtotal").textContent = `₹${subtotal.toLocaleString("en-IN")}`;
     document.getElementById("pos-discount-display").textContent = `-₹${safeDisc.toLocaleString("en-IN")}`;
+    document.getElementById("pos-taxable-label").textContent =
+      displayRate > 0 ? "Taxable Value" : "Net Subtotal";
+    document.getElementById("pos-cgst-label").textContent =
+      displayRate > 0 ? `CGST (${displayRate / 2}%)` : "CGST (0%)";
+    document.getElementById("pos-sgst-label").textContent =
+      displayRate > 0 ? `SGST (${displayRate / 2}%)` : "SGST (0%)";
+    document.getElementById("pos-grand-label").textContent =
+      displayRate > 0 ? `Payable (Incl. ${displayRate}% GST)` : "Payable (No GST)";
+
     document.getElementById("pos-taxable").textContent = `₹${taxableValue.toLocaleString("en-IN")}`;
     document.getElementById("pos-cgst").textContent = `₹${halfGst.toLocaleString("en-IN")}`;
     document.getElementById("pos-sgst").textContent = `₹${halfGst.toLocaleString("en-IN")}`;
@@ -241,15 +305,33 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.querySelectorAll(".pos-pay-pill").forEach((p) => p.classList.toggle("active", p === pill));
   });
 
+  document.getElementById("pos-gst-pills")?.addEventListener("click", (e) => {
+    const pill = e.target.closest("[data-pos-gst]");
+    if (!pill) return;
+    document.getElementById("pos-charge-gst").value = pill.dataset.posGst;
+    document.querySelectorAll("[data-pos-gst]").forEach((p) => p.classList.toggle("active", p === pill));
+    renderPosCart();
+  });
+
+  document.getElementById("pos-gst-fallback-rate")?.addEventListener("change", renderPosCart);
+
   document.getElementById("pos-rx-toggle")?.addEventListener("click", () => {
     document.getElementById("pos-rx-panel")?.classList.toggle("hidden");
   });
 
+  function resetBillControls() {
+    document.getElementById("pos-payment").value = "cash";
+    document.querySelectorAll("[data-pos-pay]").forEach((p) => p.classList.toggle("active", p.dataset.posPay === "cash"));
+    document.getElementById("pos-charge-gst").value = "1";
+    document.querySelectorAll("[data-pos-gst]").forEach((p) => p.classList.toggle("active", p.dataset.posGst === "1"));
+    const fb = document.getElementById("pos-gst-fallback-rate");
+    if (fb) fb.value = "12";
+  }
+
   document.getElementById("pos-clear-bill")?.addEventListener("click", () => {
     posCart = [];
     document.getElementById("pos-billing-form")?.reset();
-    document.getElementById("pos-payment").value = "cash";
-    document.querySelectorAll(".pos-pay-pill").forEach((p) => p.classList.toggle("active", p.dataset.posPay === "cash"));
+    resetBillControls();
     renderPosCart();
   });
 
@@ -262,16 +344,28 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
+    const rxOd = document.getElementById("pos-od")?.value.trim() || "";
+    const rxOs = document.getElementById("pos-os")?.value.trim() || "";
+    const rxNotes = document.getElementById("pos-rx-notes")?.value.trim() || "";
+    const hasRx = Boolean(rxOd || rxOs || rxNotes);
+
     const payload = {
       customerName: document.getElementById("pos-cust-name").value.trim(),
       customerPhone: document.getElementById("pos-cust-phone").value.trim(),
       paymentMethod: document.getElementById("pos-payment").value,
+      chargeGst: document.getElementById("pos-charge-gst")?.value !== "0",
+      fallbackGstRate: Number(document.getElementById("pos-gst-fallback-rate")?.value || 12),
       discount: Number(document.getElementById("pos-discount").value || 0),
       notes: document.getElementById("pos-notes").value.trim(),
-      prescription: {
-        od_sph: document.getElementById("pos-od").value.trim(),
-        os_sph: document.getElementById("pos-os").value.trim(),
-      },
+      ...(hasRx
+        ? {
+            prescription: {
+              od_sph: rxOd,
+              os_sph: rxOs,
+              ...(rxNotes ? { notes: rxNotes } : {}),
+            },
+          }
+        : {}),
       items: posCart.map((i) => ({
         productId: i.productId,
         name: i.name,
@@ -296,11 +390,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
 
-      showToast(`GST Invoice ${data.invoiceNumber} created!`);
+      showToast(`Invoice ${data.invoiceNumber} created!`);
       posCart = [];
       e.target.reset();
-      document.getElementById("pos-payment").value = "cash";
-      document.querySelectorAll(".pos-pay-pill").forEach((p) => p.classList.toggle("active", p.dataset.posPay === "cash"));
+      resetBillControls();
       renderPosCart();
       switchMobilePosView("catalog");
       await loadProducts();

@@ -99,6 +99,7 @@ async function runMigrations() {
   await ensureColumn("products", "frame_material", "VARCHAR(64) DEFAULT 'Acetate'");
   await ensureColumn("products", "frame_size", "VARCHAR(32) DEFAULT 'Medium'");
   await ensureColumn("products", "stock", "INTEGER DEFAULT 25");
+  await ensureColumn("products", "gst_rate", "DECIMAL(5,2) NULL");
   await ensureColumn("products", "is_active", "INTEGER DEFAULT 1");
   await ensureColumn("products", "created_at", "TEXT");
 
@@ -179,9 +180,9 @@ async function runMigrations() {
       customer_phone VARCHAR(20),
       items_json LONGTEXT NOT NULL,
       prescription_json TEXT,
-      subtotal INT NOT NULL DEFAULT 0,
-      discount INT NOT NULL DEFAULT 0,
-      total INT NOT NULL DEFAULT 0,
+      subtotal DECIMAL(10,2) NOT NULL DEFAULT 0,
+      discount DECIMAL(10,2) NOT NULL DEFAULT 0,
+      total DECIMAL(10,2) NOT NULL DEFAULT 0,
       payment_method VARCHAR(32) DEFAULT 'cash',
       notes TEXT,
       created_by VARCHAR(50),
@@ -205,6 +206,24 @@ async function runMigrations() {
       created_at TEXT,
       updated_at TEXT
     )`);
+  }
+
+  // Evolve sales table with granular GST tracking & fractional currency precision
+  await ensureColumn("sales", "charge_gst", "INTEGER DEFAULT 1");
+  await ensureColumn("sales", "gst_rate", "DECIMAL(5,2) NULL");
+  await ensureColumn("sales", "gst_amount", "DECIMAL(10,2) DEFAULT 0");
+  if (db.isMysql) {
+    const totalCol = await db.query(
+      `SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sales' AND COLUMN_NAME = 'total'`
+    );
+    if (totalCol[0] && String(totalCol[0].DATA_TYPE || "").toLowerCase() === "int") {
+      await db.execute(
+        `ALTER TABLE \`sales\`
+         MODIFY COLUMN \`subtotal\` DECIMAL(10,2) NOT NULL DEFAULT 0,
+         MODIFY COLUMN \`discount\` DECIMAL(10,2) NOT NULL DEFAULT 0,
+         MODIFY COLUMN \`total\` DECIMAL(10,2) NOT NULL DEFAULT 0`
+      );
+    }
   }
 
   // Customer Wishlist table

@@ -20,6 +20,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const productShape = document.getElementById("product-shape");
   const productGender = document.getElementById("product-gender");
   const productStock = document.getElementById("product-stock");
+  const productGstRate = document.getElementById("product-gst-rate");
 
   const uploadZone = document.getElementById("upload-zone");
   const imageInput = document.getElementById("product-images-input");
@@ -105,6 +106,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         const stk = Number(p.stock ?? 0);
         const badgeClass = stk <= 0 ? "out-stock" : stk <= 5 ? "low-stock" : "in-stock";
         const badgeText = stk <= 0 ? "Out of Stock" : stk <= 5 ? `Low: ${stk}` : `In Stock: ${stk}`;
+        const gstLabel =
+          p.gst_rate !== null && p.gst_rate !== undefined && p.gst_rate !== ""
+            ? `GST ${Number(p.gst_rate)}%`
+            : "GST: Billing Opt.";
 
         return `
           <div class="inv-card">
@@ -113,7 +118,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             </div>
             <div class="inv-card-body">
               <div class="inv-card-top">
-                <span>${escapeHtml(p.sku || "")} • ${escapeHtml(p.category || "eyeglasses")}</span>
+                <span>${escapeHtml(p.sku || "")} • ${escapeHtml(p.category || "eyeglasses")} • <strong style="color:var(--primary-color);">${gstLabel}</strong></span>
                 <span class="stock-badge ${badgeClass}">${badgeText}</span>
               </div>
               <h4 class="inv-card-title">${escapeHtml(p.name)}</h4>
@@ -150,6 +155,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     formData.append("shape", p.shape || "wayfarer");
     formData.append("gender", p.gender || "unisex");
     formData.append("stock", String(nextStock));
+    if (p.gst_rate !== null && p.gst_rate !== undefined && p.gst_rate !== "") {
+      formData.append("gst_rate", String(p.gst_rate));
+    }
 
     try {
       const res = await apiFetch(`/api/admin/products/${id}`, {
@@ -189,6 +197,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     productForm.reset();
     productId.value = "";
     if (productStock) productStock.value = "25";
+    if (productGstRate) productGstRate.value = "";
     selectedFiles = [];
     imagePreview.innerHTML = "";
     imageInput.value = "";
@@ -299,6 +308,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     formData.append("shape", productShape?.value || "wayfarer");
     formData.append("gender", productGender?.value || "unisex");
     formData.append("stock", productStock?.value || "25");
+    formData.append("gst_rate", productGstRate?.value ?? "");
     selectedFiles.forEach((file) => formData.append("images", file));
 
     const id = productId.value;
@@ -336,6 +346,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (productShape) productShape.value = p.shape || "wayfarer";
     if (productGender) productGender.value = p.gender || "unisex";
     if (productStock) productStock.value = p.stock ?? 25;
+    if (productGstRate) {
+      productGstRate.value =
+        p.gst_rate !== null && p.gst_rate !== undefined && p.gst_rate !== "" ? String(p.gst_rate) : "";
+    }
 
     selectedFiles = [];
     imagePreview.innerHTML = "";
