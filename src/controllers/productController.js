@@ -1,5 +1,5 @@
 const db = require("../db");
-const { deleteProductImages, parseImageField } = require("../middleware/upload");
+const { cleanupReqFiles, deleteProductImages, parseImageField } = require("../middleware/upload");
 const { productCache } = require("../utils/cache");
 
 function formatProduct(row) {
@@ -158,6 +158,7 @@ async function createProduct(req, res, next) {
     productCache.clear();
     res.status(201).json({ success: true, id, product: formatProduct(created) });
   } catch (err) {
+    cleanupReqFiles(req);
     next(err);
   }
 }
@@ -184,8 +185,8 @@ async function updateProduct(req, res, next) {
     } = req.body;
 
     let newImages = existing.img || "";
-    if (req.files && req.files.length > 0) {
-      deleteProductImages(existing.img);
+    const replacingImages = Boolean(req.files && req.files.length > 0);
+    if (replacingImages) {
       newImages = req.files.map((f) => f.filename).join(",");
     }
 
@@ -209,10 +210,15 @@ async function updateProduct(req, res, next) {
       ]
     );
 
+    if (replacingImages) {
+      deleteProductImages(existing.img);
+    }
+
     const updated = await db.getOne("SELECT * FROM products WHERE id = ?", [id]);
     productCache.clear();
     res.json({ success: true, product: formatProduct(updated) });
   } catch (err) {
+    cleanupReqFiles(req);
     next(err);
   }
 }
@@ -225,8 +231,8 @@ async function deleteProduct(req, res, next) {
     const existing = await db.getOne("SELECT * FROM products WHERE id = ?", [id]);
     if (!existing) return res.status(404).json({ error: "Product not found" });
 
-    deleteProductImages(existing.img);
     await db.execute("DELETE FROM products WHERE id = ?", [id]);
+    deleteProductImages(existing.img);
     productCache.clear();
     res.json({ success: true });
   } catch (err) {

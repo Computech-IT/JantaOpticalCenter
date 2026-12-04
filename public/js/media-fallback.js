@@ -281,6 +281,38 @@
     }
   }
 
+  async function processImageBatch(files, options = {}) {
+    const maxTotal = options.maxTotal || 4;
+    const existingCount = options.existingCount || 0;
+    const onProgress = typeof options.onProgress === "function" ? options.onProgress : null;
+    const list = Array.from(files || []);
+
+    if (list.length === 0) return [];
+    if (existingCount + list.length > maxTotal) {
+      throw new Error(`Maximum ${maxTotal} images allowed per product.`);
+    }
+
+    const validImageExts = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+    for (const f of list) {
+      const hasImageMime = f.type && f.type.startsWith("image/");
+      const hasImageExt = validImageExts.test(f.name || "");
+      if (!hasImageMime && !hasImageExt) {
+        throw new Error(`"${f.name || "File"}" is not a supported image (use JPG, PNG, or WebP).`);
+      }
+    }
+
+    const compressedBatch = [];
+    for (let i = 0; i < list.length; i++) {
+      if (onProgress) onProgress(i + 1, list.length);
+      const compressed = await compressImage(list[i], {
+        maxDim: options.maxDim || 1000,
+        targetMaxBytes: options.targetMaxBytes || 120 * 1024,
+      });
+      compressedBatch.push(compressed);
+    }
+    return compressedBatch;
+  }
+
   global.JocMedia = {
     resolveProductImg,
     avatarHtml,
@@ -288,5 +320,6 @@
     hydrate,
     swapMainImg,
     compressImage,
+    processImageBatch,
   };
 })(window);

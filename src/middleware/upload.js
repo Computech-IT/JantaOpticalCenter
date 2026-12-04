@@ -58,7 +58,27 @@ function hasValidImageMagicBytes(filePath) {
   }
 }
 
+function cleanupReqFiles(req) {
+  if (!req || !Array.isArray(req.files) || req.files.length === 0) return;
+  for (const file of req.files) {
+    try {
+      if (file.path && fs.existsSync(file.path)) fs.unlinkSync(file.path);
+    } catch {}
+  }
+}
+
 function verifyUploadedImages(req, res, next) {
+  if (req.body && req.body.expectedImageCount !== undefined && req.body.expectedImageCount !== "") {
+    const expected = parseInt(req.body.expectedImageCount, 10);
+    const actual = Array.isArray(req.files) ? req.files.length : 0;
+    if (!Number.isNaN(expected) && actual !== expected) {
+      cleanupReqFiles(req);
+      return res.status(400).json({
+        error: `Expected ${expected} image(s), but server received ${actual}. Upload aborted so no images are lost.`,
+      });
+    }
+  }
+
   if (!req.files || req.files.length === 0) return next();
 
   const invalid = [];
@@ -69,12 +89,7 @@ function verifyUploadedImages(req, res, next) {
   }
 
   if (invalid.length > 0) {
-    // Clean up all uploaded files from this request
-    for (const file of req.files) {
-      try {
-        if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
-      } catch {}
-    }
+    cleanupReqFiles(req);
     return res.status(400).json({ error: "Invalid image file content detected." });
   }
   next();
@@ -163,6 +178,7 @@ module.exports = {
     }
   },
   verifyUploadedImages,
+  cleanupReqFiles,
   deleteProductImages,
   parseImageField,
 };

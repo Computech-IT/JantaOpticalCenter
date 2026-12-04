@@ -752,4 +752,81 @@ describe("Janta Optical Eye Care Enterprise API", () => {
     await request(`/api/admin/products/${prod18.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
     await request(`/api/admin/products/${prodOpt.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
   });
+
+  it("Atomic product image upload rejects mismatched batches and cleans up orphaned files", async () => {
+    const bcrypt = require("bcryptjs");
+    const adminUser = `media_admin_${Date.now()}`;
+    const adminPass = "MediaTestPass123!";
+    await db.execute(
+      "INSERT INTO admins (username, full_name, role, is_active, password_hash, created_at) VALUES (?, ?, 'super_admin', 1, ?, ?)",
+      [adminUser, "Media Admin", bcrypt.hashSync(adminPass, 10), new Date().toISOString()]
+    );
+
+    const loginRes = await request("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: adminUser, password: adminPass }),
+    });
+    const { token } = await loginRes.json();
+
+    const uploadFolder = process.env.UPLOAD_DIR;
+    const validWebp = Buffer.from("5249464618000000574542505650382000000000", "hex");
+
+    // 1. Upload 3 images atomically with matching expectedImageCount=3 -> saves all 3
+    const okFd = new FormData();
+    okFd.append("name", "Atomic Batch Frame");
+    okFd.append("price", "2500");
+    okFd.append("expectedImageCount", "3");
+    okFd.append("images", new Blob([validWebp], { type: "image/webp" }), "a.webp");
+    okFd.append("images", new Blob([validWebp], { type: "image/webp" }), "b.webp");
+    okFd.append("images", new Blob([validWebp], { type: "image/webp" }), "c.webp");
+
+    const okRes = await request("/api/admin/products", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: okFd,
+    });
+    assert.equal(okRes.status, 201);
+    const created = (await okRes.json()).product;
+    assert.equal(created.images.length, 3);
+    assert.equal(fs.readdirSync(uploadFolder).length, 3);
+
+    // 2. Partial upload (expectedImageCount=3 but only 1 sent) -> 400 and zero orphaned files added
+    const partialFd = new FormData();
+    partialFd.append("name", "Dropped Batch Frame");
+    partialFd.append("price", "2500");
+    partialFd.append("expectedImageCount", "3");
+    partialFd.append("images", new Blob([validWebp], { type: "image/webp" }), "onlyone.webp");
+
+    const partialRes = await request("/api/admin/products", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: partialFd,
+    });
+    assert.equal(partialRes.status, 400);
+    assert.equal(fs.readdirSync(uploadFolder).length, 3);
+
+    // 3. Invalid validation after image upload -> 400 and uploaded image cleaned up
+    const badValFd = new FormData();
+    badValFd.append("name", "Bad Price Frame");
+    badValFd.append("price", "-10");
+    badValFd.append("expectedImageCount", "1");
+    badValFd.append("images", new Blob([validWebp], { type: "image/webp" }), "orphan.webp");
+
+    const badValRes = await request("/api/admin/products", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: badValFd,
+    });
+    assert.equal(badValRes.status, 400);
+    assert.equal(fs.readdirSync(uploadFolder).length, 3);
+
+    // Deleting the product removes all 3 files cleanly
+    const delRes = await request(`/api/admin/products/${created.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(delRes.status, 200);
+    assert.equal(fs.readdirSync(uploadFolder).length, 0);
+  });
 });

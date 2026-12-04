@@ -944,24 +944,54 @@ document.addEventListener("DOMContentLoaded", () => {
     imageInput.click();
   });
 
+  let activeBatchPromise = null;
+  let batchHadError = false;
+  let isSavingProduct = false;
+  const saveProductBtn = document.getElementById("save-product-btn");
+
+  function setUploadLocked(locked, label = "Save Product") {
+    if (saveProductBtn) {
+      saveProductBtn.disabled = locked;
+      saveProductBtn.textContent = label;
+    }
+    if (uploadZone) {
+      uploadZone.style.pointerEvents = locked ? "none" : "";
+      uploadZone.style.opacity = locked ? "0.65" : "";
+    }
+  }
+
   imageInput?.addEventListener("change", async (e) => {
     const files = Array.from(e.target.files || []);
-    if (selectedFiles.length + files.length > 4) {
-      showToast("Maximum 4 images allowed", "error");
-      imageInput.value = "";
-      return;
-    }
-    showToast("Optimizing images...", "success");
-    for (const file of files) {
-      if (!file.type.startsWith("image/")) continue;
-      try {
-        selectedFiles.push(await compressImage(file));
-      } catch (err) {
-        showToast(err.message || `Could not read ${file.name}`, "error");
-      }
-    }
-    renderPreview();
     imageInput.value = "";
+    if (files.length === 0) return;
+
+    batchHadError = false;
+    setUploadLocked(true, `Optimizing 1/${files.length}...`);
+
+    activeBatchPromise = (async () => {
+      try {
+        const batch = await window.JocMedia.processImageBatch(files, {
+          existingCount: selectedFiles.length,
+          maxTotal: 4,
+          maxDim: 1000,
+          targetMaxBytes: 120 * 1024,
+          onProgress: (idx, total) => {
+            if (saveProductBtn) saveProductBtn.textContent = `Optimizing ${idx}/${total}...`;
+          },
+        });
+        selectedFiles.push(...batch);
+        renderPreview();
+        showToast(`${batch.length} image${batch.length === 1 ? "" : "s"} ready`);
+      } catch (err) {
+        batchHadError = true;
+        showToast(err.message || "Failed to optimize images", "error");
+      } finally {
+        activeBatchPromise = null;
+        setUploadLocked(false, "Save Product");
+      }
+    })();
+
+    await activeBatchPromise;
   });
 
   function renderPreview() {
@@ -989,6 +1019,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
   productForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (isSavingProduct) return;
+
+    if (activeBatchPromise) {
+      await activeBatchPromise;
+      if (batchHadError) {
+        showToast("Please fix or re-select failed image(s) before saving.", "error");
+        return;
+      }
+    }
+
+    isSavingProduct = true;
+    setUploadLocked(
+      true,
+      selectedFiles.length > 0 ? `Uploading ${selectedFiles.length} image${selectedFiles.length === 1 ? "" : "s"}...` : "Saving..."
+    );
+
     const id = productId.value;
     const isEdit = id !== "";
 
@@ -1000,6 +1046,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (productShape) formData.append("shape", productShape.value);
     if (productGender) formData.append("gender", productGender.value);
     if (productStock) formData.append("stock", productStock.value);
+    formData.append("expectedImageCount", String(selectedFiles.length));
 
     selectedFiles.forEach((file) => formData.append("images", file));
 
@@ -1021,7 +1068,10 @@ document.addEventListener("DOMContentLoaded", () => {
       imagePreview.innerHTML = "";
       loadProducts();
     } catch {
-      showToast("Server error", "error");
+      showToast("Upload failed. Product was not saved.", "error");
+    } finally {
+      isSavingProduct = false;
+      setUploadLocked(false, "Save Product");
     }
   });
 
