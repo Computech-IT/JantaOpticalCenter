@@ -37,7 +37,7 @@ module.exports = {
   IS_PROD,
   PORT: parseInt(process.env.PORT || "3000", 10),
   JWT_SECRET: jwtSecret,
-  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "8h",
+  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "30d",
   SESSION_IDLE_MINUTES: sessionIdleMinutes,
   SESSION_IDLE_TIMEOUT_MS: sessionIdleMinutes * 60 * 1000,
   ALLOWED_ORIGINS: allowedOrigins,

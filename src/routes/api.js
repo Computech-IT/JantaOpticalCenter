@@ -94,7 +94,7 @@ router.post("/payments/razorpay/verify", validate(razorpayVerifySchema), payment
 router.post("/customers/register", authLimiter, validate(customerRegisterSchema), customerCtrl.register);
 router.post("/customers/login", authLimiter, validate(customerLoginSchema), customerCtrl.login);
 router.post("/customers/logout", customerCtrl.logout);
-router.post("/customers/session/ping", verifyCustomer, (req, res) => res.json({ ok: true }));
+router.post("/customers/session/ping", verifyCustomer, customerCtrl.pingSession);
 router.get("/customers/me", verifyCustomer, customerCtrl.getProfile);
 router.get("/customers/orders", verifyCustomer, customerCtrl.getMyOrders);
 router.post("/customers/orders/:orderNumber/cancel", verifyCustomer, customerCtrl.cancelMyOrder);
@@ -110,7 +110,7 @@ router.post("/admin/login", authLimiter, validate(loginSchema), adminCtrl.login)
 router.post("/admin/logout", adminCtrl.logout);
 
 // Protected Admin Routes
-router.post("/admin/session/ping", verifyToken, (req, res) => res.json({ ok: true }));
+router.post("/admin/session/ping", verifyToken, adminCtrl.pingSession);
 router.get("/admin/me", verifyToken, adminCtrl.getMe);
 router.post(
   "/admin/change-password",

@@ -70,7 +70,7 @@ async function verifyToken(req, res, next) {
       return res.status(401).json({ error: "Account disabled or unavailable" });
     }
 
-    if (fromCookie) {
+    if (fromCookie || parseCookieToken(req.headers.cookie)) {
       res.cookie("joc_admin_token", token, {
         httpOnly: true,
         secure: env.IS_PROD,
@@ -80,6 +80,7 @@ async function verifyToken(req, res, next) {
     }
 
     res.setHeader("X-Session-Expires-At", String(sessionCheck.expiresAt));
+    req.sessionExpiresAt = sessionCheck.expiresAt;
 
     req.user = {
       id: decoded.id,

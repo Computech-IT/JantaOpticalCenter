@@ -11,6 +11,15 @@ const sessionStore = require("../services/sessionStore");
 // Precomputed dummy hash to equalize timing when username does not exist
 const DUMMY_BCRYPT_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8lM7A8e2t3p8sR6m5eF0g2y1z9K8xS";
 
+function setAdminCookie(res, token) {
+  res.cookie("joc_admin_token", token, {
+    httpOnly: true,
+    secure: env.IS_PROD,
+    sameSite: "strict",
+    maxAge: env.SESSION_IDLE_TIMEOUT_MS,
+  });
+}
+
 async function login(req, res, next) {
   try {
     const cleanUsername = String(req.body.username || "").trim().toLowerCase();
@@ -49,12 +58,7 @@ async function login(req, res, next) {
       { expiresIn: env.JWT_EXPIRES_IN }
     );
 
-    res.cookie("joc_admin_token", token, {
-      httpOnly: true,
-      secure: env.IS_PROD,
-      sameSite: "strict",
-      maxAge: env.SESSION_IDLE_TIMEOUT_MS,
-    });
+    setAdminCookie(res, token);
 
     res.json({
       token,
@@ -135,12 +139,7 @@ async function changePassword(req, res, next) {
       env.JWT_SECRET,
       { expiresIn: env.JWT_EXPIRES_IN }
     );
-    res.cookie("joc_admin_token", newToken, {
-      httpOnly: true,
-      secure: env.IS_PROD,
-      sameSite: "strict",
-      maxAge: env.SESSION_IDLE_TIMEOUT_MS,
-    });
+    setAdminCookie(res, newToken);
 
     res.json({ success: true, message: "Password updated successfully", token: newToken, expiresAt });
   } catch (err) {
@@ -339,9 +338,31 @@ async function getExecutiveSummary(req, res, next) {
   }
 }
 
+async function pingSession(req, res) {
+  const token = jwt.sign(
+    {
+      id: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      type: "admin",
+      sid: req.sessionSid,
+    },
+    env.JWT_SECRET,
+    { expiresIn: env.JWT_EXPIRES_IN }
+  );
+  setAdminCookie(res, token);
+  res.json({
+    ok: true,
+    token,
+    expiresAt: req.sessionExpiresAt,
+    idleTimeoutMinutes: env.SESSION_IDLE_MINUTES,
+  });
+}
+
 module.exports = {
   login,
   logout,
+  pingSession,
   getMe,
   changePassword,
   listStaff,

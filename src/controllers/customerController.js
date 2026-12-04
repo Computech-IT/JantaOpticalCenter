@@ -311,10 +311,31 @@ async function removeWishlist(req, res, next) {
   }
 }
 
+function pingSession(req, res) {
+  const token = jwt.sign(
+    {
+      id: req.customer.id,
+      email: req.customer.email,
+      name: req.customer.name,
+      role: "customer",
+      sid: req.customerSid,
+    },
+    env.JWT_SECRET,
+    { expiresIn: env.JWT_EXPIRES_IN }
+  );
+  setCustomerCookie(res, token);
+  res.json({
+    ok: true,
+    expiresAt: req.sessionExpiresAt,
+    idleTimeoutMinutes: env.SESSION_IDLE_MINUTES,
+  });
+}
+
 module.exports = {
   register,
   login,
   logout,
+  pingSession,
   getProfile,
   getMyOrders,
   cancelMyOrder,

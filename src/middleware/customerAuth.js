@@ -57,7 +57,7 @@ async function verifyCustomer(req, res, next) {
       });
     }
 
-    if (fromCookie) {
+    if (fromCookie || parseCustomerCookie(req.headers.cookie)) {
       res.cookie("joc_customer_token", token, {
         httpOnly: true,
         secure: env.IS_PROD,
@@ -67,6 +67,7 @@ async function verifyCustomer(req, res, next) {
     }
 
     res.setHeader("X-Session-Expires-At", String(sessionCheck.expiresAt));
+    req.sessionExpiresAt = sessionCheck.expiresAt;
     req.customer = { id: decoded.id, email: decoded.email, name: decoded.name };
     req.customerSid = decoded.sid;
     next();

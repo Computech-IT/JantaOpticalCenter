@@ -531,15 +531,32 @@ describe("Janta Optical Eye Care Enterprise API", () => {
     assert.equal(loginBody.idleTimeoutMinutes, 15);
     assert.ok(loginBody.expiresAt > Date.now());
 
-    // Valid before idle timeout
+    // Valid before idle timeout, and active session/ping extends sliding expiration
     const meOk = await request("/api/admin/me", {
       headers: { Authorization: `Bearer ${loginBody.token}` },
     });
     assert.equal(meOk.status, 200);
     assert.ok(meOk.headers.get("cache-control")?.includes("no-store"));
 
-    // Simulate > 15 minutes of inactivity in DB + clear cache
     const decoded = jwt.verify(loginBody.token, env.JWT_SECRET);
+    await db.execute("UPDATE sessions SET expires_at = ? WHERE sid = ?", [
+      Date.now() + 60_000,
+      decoded.sid,
+    ]);
+    sessionStore.clearCacheForTest();
+
+    const pingRes = await request("/api/admin/session/ping", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${loginBody.token}` },
+    });
+    assert.equal(pingRes.status, 200);
+    const pingBody = await pingRes.json();
+    assert.equal(pingBody.ok, true);
+    assert.ok(pingBody.token);
+    assert.ok(pingBody.expiresAt > Date.now() + 10 * 60 * 1000);
+    assert.equal(jwt.verify(pingBody.token, env.JWT_SECRET).sid, decoded.sid);
+
+    // Simulate > 15 minutes of inactivity in DB + clear cache
     await db.execute("UPDATE sessions SET expires_at = ? WHERE sid = ?", [
       Date.now() - 1000,
       decoded.sid,
@@ -547,7 +564,7 @@ describe("Janta Optical Eye Care Enterprise API", () => {
     sessionStore.clearCacheForTest();
 
     const expiredRes = await request("/api/admin/me", {
-      headers: { Authorization: `Bearer ${loginBody.token}` },
+      headers: { Authorization: `Bearer ${pingBody.token}` },
     });
     assert.equal(expiredRes.status, 401);
     const expiredBody = await expiredRes.json();
@@ -625,6 +642,21 @@ describe("Janta Optical Eye Care Enterprise API", () => {
     });
     const { token: custTok } = await custReg.json();
     const custDec = jwt.verify(custTok, env.JWT_SECRET);
+    await db.execute("UPDATE sessions SET expires_at = ? WHERE sid = ?", [
+      Date.now() + 60_000,
+      custDec.sid,
+    ]);
+    sessionStore.clearCacheForTest();
+
+    const custPingRes = await request("/api/customers/session/ping", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${custTok}` },
+    });
+    assert.equal(custPingRes.status, 200);
+    const custPingBody = await custPingRes.json();
+    assert.equal(custPingBody.ok, true);
+    assert.ok(custPingBody.expiresAt > Date.now() + 10 * 60 * 1000);
+
     await db.execute("UPDATE sessions SET expires_at = ? WHERE sid = ?", [
       Date.now() - 1000,
       custDec.sid,
@@ -864,7 +896,10 @@ describe("Janta Optical Eye Care Enterprise API", () => {
   it("serves valid, CSP-safe built static assets and HTML pages", async () => {
     const jsPaths = [
       "/js/media-fallback.js",
+      "/js/customer-session.js",
       "/js/main.js",
+      "/js/account.js",
+      "/js/checkout.js",
       "/js/admin-shell.js",
       "/js/admin-pos.js",
       "/js/admin-inventory.js",
