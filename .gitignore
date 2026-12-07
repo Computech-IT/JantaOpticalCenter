@@ -34,6 +34,8 @@ temp/
 # Production & Backups
 mysql_dump.sql
 data/products_backup_*.db
+*.tar.gz
+*.sql.gz
 
 # JS Source Backups (keep locally, not in repo)
 public/js/backup/

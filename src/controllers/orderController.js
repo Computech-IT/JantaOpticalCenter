@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const db = require("../db");
 const env = require("../config/env");
 const { LENS_PACKAGES } = require("../schemas/validation");
+const mediaStore = require("../services/mediaStore");
 
 function generateOrderNumber() {
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -78,6 +79,14 @@ async function createOrder(req, res, next) {
         now,
       ]
     );
+
+    if (req.file) {
+      try {
+        await mediaStore.saveUploadedFiles([req.file], "prescription");
+      } catch (mediaErr) {
+        console.error("[Media] Failed to persist prescription in DB:", mediaErr.message);
+      }
+    }
 
     res.status(201).json({
       success: true,

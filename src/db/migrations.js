@@ -318,6 +318,28 @@ async function runMigrations() {
   await ensureIndex("sessions", "idx_sessions_subject", "subject_type, subject_id", "subject_type, subject_id");
   await ensureIndex("sessions", "idx_sessions_expires", "expires_at, revoked", "expires_at, revoked");
 
+  if (db.isMysql) {
+    await db.execute(`CREATE TABLE IF NOT EXISTS media_files (
+      category VARCHAR(32) NOT NULL,
+      filename VARCHAR(255) NOT NULL,
+      mime_type VARCHAR(64) NOT NULL,
+      data LONGBLOB NOT NULL,
+      size_bytes INT UNSIGNED NOT NULL,
+      created_at VARCHAR(40) NOT NULL,
+      PRIMARY KEY (category, filename)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  } else {
+    await db.execute(`CREATE TABLE IF NOT EXISTS media_files (
+      category TEXT NOT NULL,
+      filename TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      data BLOB NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (category, filename)
+    )`);
+  }
+
   console.log("[DB] Migrations verified");
 }
 

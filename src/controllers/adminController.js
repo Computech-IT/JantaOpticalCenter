@@ -275,13 +275,26 @@ async function getAnalytics(req, res, next) {
   }
 }
 
-function getPrescriptionFile(req, res) {
-  const safeName = path.basename(String(req.params.filename || ""));
-  const fullPath = path.join(prescriptionDir, safeName);
-  if (!safeName || !fs.existsSync(fullPath)) {
-    return res.status(404).json({ error: "Prescription file not found" });
+const mediaStore = require("../services/mediaStore");
+
+async function getPrescriptionFile(req, res, next) {
+  try {
+    const safeName = path.basename(String(req.params.filename || ""));
+    if (!safeName || safeName === "." || safeName === "..") {
+      return res.status(404).json({ error: "Prescription file not found" });
+    }
+    const fullPath = path.join(prescriptionDir, safeName);
+    if (fs.existsSync(fullPath)) {
+      return res.sendFile(fullPath);
+    }
+    const media = await mediaStore.getMediaFile(safeName, "prescription");
+    if (!media) {
+      return res.status(404).json({ error: "Prescription file not found" });
+    }
+    mediaStore.sendMediaResponse(res, media);
+  } catch (err) {
+    next(err);
   }
-  res.sendFile(fullPath);
 }
 
 async function getExecutiveSummary(req, res, next) {

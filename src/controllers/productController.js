@@ -1,6 +1,7 @@
 const db = require("../db");
 const { cleanupReqFiles, deleteProductImages, parseImageField } = require("../middleware/upload");
 const { productCache } = require("../utils/cache");
+const mediaStore = require("../services/mediaStore");
 
 function formatProduct(row) {
   return {
@@ -162,6 +163,7 @@ async function createProduct(req, res, next) {
     const sku = `JOC-${String(id).padStart(4, "0")}`;
     await db.execute("UPDATE products SET slug = ?, sku = ? WHERE id = ?", [slug, sku, id]);
 
+    await mediaStore.saveUploadedFiles(req.files, "product");
     const created = await db.getOne("SELECT * FROM products WHERE id = ?", [id]);
     productCache.clear();
     res.status(201).json({ success: true, id, product: formatProduct(created) });
@@ -222,11 +224,15 @@ async function updateProduct(req, res, next) {
       ]
     );
 
+    await mediaStore.saveUploadedFiles(req.files, "product");
+    const updated = await db.getOne("SELECT * FROM products WHERE id = ?", [id]);
     if (replacingImages) {
       deleteProductImages(existing.img);
+      const kept = new Set(parseImageField(updated?.img));
+      const removed = parseImageField(existing.img).filter((img) => !kept.has(img));
+      await mediaStore.deleteMediaFiles(removed, "product");
     }
 
-    const updated = await db.getOne("SELECT * FROM products WHERE id = ?", [id]);
     productCache.clear();
     res.json({ success: true, product: formatProduct(updated) });
   } catch (err) {
@@ -245,6 +251,7 @@ async function deleteProduct(req, res, next) {
 
     await db.execute("DELETE FROM products WHERE id = ?", [id]);
     deleteProductImages(existing.img);
+    await mediaStore.deleteMediaFiles(parseImageField(existing.img), "product");
     productCache.clear();
     res.json({ success: true });
   } catch (err) {

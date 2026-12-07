@@ -12,10 +12,14 @@ const server = app.listen(env.PORT, () => {
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 
+const mediaStore = require("./src/services/mediaStore");
+
 // Run idempotent DB migrations in background without crashing the process
-runMigrations().catch((err) => {
-  console.error("[DB] Startup migration warning (server still running):", err.message);
-});
+runMigrations()
+  .then(() => mediaStore.syncDiskMedia())
+  .catch((err) => {
+    console.error("[DB] Startup migration warning (server still running):", err.message);
+  });
 
 process.on("unhandledRejection", (reason) => {
   console.error("[Process] Unhandled Rejection:", reason);

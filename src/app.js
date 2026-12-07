@@ -85,6 +85,18 @@ app.use(
   })
 );
 
+// DB-backed product media fallback (survives ephemeral filesystem resets on PaaS)
+const mediaStore = require("./services/mediaStore");
+app.get("/images/products/:filename", async (req, res, next) => {
+  try {
+    const media = await mediaStore.getMediaFile(req.params.filename, "product");
+    if (!media) return next();
+    mediaStore.sendMediaResponse(res, media, "public, max-age=2592000, immutable");
+  } catch (err) {
+    next(err);
+  }
+});
+
 // API Routes
 app.use("/api", apiLimiter, apiRoutes);
 

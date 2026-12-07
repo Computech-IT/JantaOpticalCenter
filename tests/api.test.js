@@ -859,13 +859,30 @@ describe("Janta Optical Eye Care Enterprise API", () => {
     assert.equal(badValRes.status, 400);
     assert.equal(fs.readdirSync(uploadFolder).length, 3);
 
-    // Deleting the product removes all 3 files cleanly
+    // 3b. Missing disk file is served from media_files DB backup and lazily restored to disk
+    const firstImgName = path.basename(created.images[0]);
+    const firstImgPath = path.join(uploadFolder, firstImgName);
+    assert.equal(fs.existsSync(firstImgPath), true);
+    fs.unlinkSync(firstImgPath);
+    assert.equal(fs.existsSync(firstImgPath), false);
+
+    const dbFallbackRes = await request(`/images/products/${firstImgName}`);
+    assert.equal(dbFallbackRes.status, 200);
+    assert.equal(dbFallbackRes.headers.get("content-type"), "image/webp");
+    const servedBytes = Buffer.from(await dbFallbackRes.arrayBuffer());
+    assert.equal(servedBytes.equals(validWebp), true);
+    assert.equal(fs.existsSync(firstImgPath), true);
+
+    // Deleting the product removes all 3 files from disk AND clears media_files DB rows
     const delRes = await request(`/api/admin/products/${created.id}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
     });
     assert.equal(delRes.status, 200);
     assert.equal(fs.readdirSync(uploadFolder).length, 0);
+
+    const deletedImgRes = await request(`/images/products/${firstImgName}`);
+    assert.equal(deletedImgRes.status, 404);
 
     // 4. Product barcode storage, update, and search
     const bcFd = new FormData();
