@@ -36,6 +36,7 @@ function makeSlug(name, idHint = "") {
 async function listProducts(req, res, next) {
   try {
     const cacheKey = `list:${req.originalUrl}`;
+    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     const cached = productCache.get(cacheKey);
     if (cached) {
       res.setHeader("X-Cache", "HIT");
@@ -94,6 +95,7 @@ async function listProducts(req, res, next) {
 async function getProduct(req, res, next) {
   try {
     const param = req.params.idOrSlug;
+    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     const cacheKey = `item:${param}`;
     const cached = productCache.get(cacheKey);
     if (cached) {

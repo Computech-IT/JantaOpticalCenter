@@ -895,7 +895,9 @@ describe("Janta Optical Eye Care Enterprise API", () => {
 
   it("serves valid, CSP-safe built static assets and HTML pages", async () => {
     const jsPaths = [
+      "/js/storefront.min.js",
       "/js/media-fallback.js",
+      "/js/admin-media-upload.js",
       "/js/customer-session.js",
       "/js/main.js",
       "/js/account.js",
@@ -905,8 +907,9 @@ describe("Janta Optical Eye Care Enterprise API", () => {
       "/js/admin-inventory.js",
     ];
     for (const p of jsPaths) {
-      const res = await request(p);
+      const res = await request(`${p}?v=test1234`);
       assert.equal(res.status, 200, `${p} should return 200`);
+      assert.ok(res.headers.get("cache-control")?.includes("immutable"), `${p}?v= should be immutable cached`);
       const code = await res.text();
       assert.ok(code.length > 100, `${p} should be non-empty`);
       assert.equal(/\beval\s*\(/.test(code), false, `${p} must not contain eval(`);
@@ -914,12 +917,18 @@ describe("Janta Optical Eye Care Enterprise API", () => {
       new vm.Script(code, { filename: p });
     }
 
-    const cssPaths = ["/css/style.css", "/css/home-enterprise.css", "/css/admin.css"];
+    const cssPaths = ["/css/home.min.css", "/css/style.css", "/css/home-enterprise.css", "/css/admin.css"];
     for (const p of cssPaths) {
-      const res = await request(p);
+      const res = await request(`${p}?v=test1234`);
       assert.equal(res.status, 200, `${p} should return 200`);
+      assert.ok(res.headers.get("cache-control")?.includes("immutable"), `${p}?v= should be immutable cached`);
       const css = await res.text();
       assert.ok(css.trim().length > 500, `${p} should contain minified CSS`);
+    }
+
+    for (const imgPath of ["/images/hero-eyewear.webp", "/images/hero-eyewear-sm.webp"]) {
+      const res = await request(imgPath);
+      assert.equal(res.status, 200, `${imgPath} should return 200`);
     }
 
     for (const p of ["/about.html", "/invoice.html"]) {
