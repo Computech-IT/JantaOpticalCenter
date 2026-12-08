@@ -13,6 +13,12 @@ const changePasswordSchema = z.object({
     .max(128),
 });
 
+function normalizeFrameMaterial(val) {
+  if (val === undefined || val === null) return "";
+  const trimmed = String(val).trim();
+  return trimmed.toLowerCase() === "acetate" ? "" : trimmed;
+}
+
 const productBodySchema = z.object({
   name: z.string().trim().min(2, "Product name must be at least 2 characters").max(200),
   price: z.coerce.number().int().min(1, "Price must be at least ₹1").max(500000),
@@ -26,7 +32,13 @@ const productBodySchema = z.object({
     .optional()
     .default("wayfarer"),
   gender: z.enum(["men", "women", "kids", "unisex"]).optional().default("unisex"),
-  frame_material: z.string().trim().max(64).optional().default("Acetate"),
+  frame_material: z
+    .string()
+    .trim()
+    .max(64)
+    .optional()
+    .default("")
+    .transform((v) => normalizeFrameMaterial(v)),
   frame_size: z.enum(["Small", "Medium", "Large"]).optional().default("Medium"),
   stock: z.coerce.number().int().min(0).max(10000).optional().default(25),
   barcode: z.string().trim().max(64).optional().default(""),
@@ -195,4 +207,5 @@ module.exports = {
   razorpayOrderSchema,
   razorpayVerifySchema,
   LENS_PACKAGES,
+  normalizeFrameMaterial,
 };

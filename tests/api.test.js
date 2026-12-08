@@ -67,6 +67,11 @@ describe("Janta Optical Eye Care Enterprise API", () => {
     assert.ok(products.length > 0);
     assert.ok(products[0].sku);
     assert.ok(Array.isArray(products[0].images));
+    assert.equal(
+      products.some((p) => /acetate/i.test(String(p.frame_material || ""))),
+      false,
+      "products should not expose Acetate default material"
+    );
   });
 
   it("GET /api/products supports search and shape filtering", async () => {
@@ -948,10 +953,12 @@ describe("Janta Optical Eye Care Enterprise API", () => {
       assert.equal(res.status, 200, `${imgPath} should return 200`);
     }
 
-    for (const p of ["/about.html", "/invoice.html"]) {
+    for (const p of ["/index.html", "/about.html", "/invoice.html"]) {
       const res = await request(p);
       assert.equal(res.status, 200, `${p} should return 200`);
       const html = await res.text();
+      assert.equal(/acetate/i.test(html), false, `${p} should not contain the word Acetate`);
+      if (p === "/index.html") continue;
       const inlineScripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
       assert.ok(inlineScripts.length > 0, `${p} should have inline script`);
       for (const m of inlineScripts) {

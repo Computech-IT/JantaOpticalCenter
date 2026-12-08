@@ -35,7 +35,7 @@ CREATE TABLE \`products\` (
   \`category\` varchar(64) DEFAULT 'eyeglasses',
   \`shape\` varchar(64) DEFAULT 'wayfarer',
   \`gender\` varchar(32) DEFAULT 'unisex',
-  \`frame_material\` varchar(64) DEFAULT 'Acetate',
+  \`frame_material\` varchar(64) DEFAULT '',
   \`frame_size\` varchar(32) DEFAULT 'Medium',
   \`stock\` int(11) DEFAULT 25,
   \`gst_rate\` decimal(5,2) DEFAULT NULL,

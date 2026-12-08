@@ -97,7 +97,7 @@ async function runMigrations() {
   await ensureColumn("products", "category", "VARCHAR(64) DEFAULT 'eyeglasses'");
   await ensureColumn("products", "shape", "VARCHAR(64) DEFAULT 'wayfarer'");
   await ensureColumn("products", "gender", "VARCHAR(32) DEFAULT 'unisex'");
-  await ensureColumn("products", "frame_material", "VARCHAR(64) DEFAULT 'Acetate'");
+  await ensureColumn("products", "frame_material", "VARCHAR(64) DEFAULT ''");
   await ensureColumn("products", "frame_size", "VARCHAR(32) DEFAULT 'Medium'");
   await ensureColumn("products", "stock", "INTEGER DEFAULT 25");
   await ensureColumn("products", "gst_rate", "DECIMAL(5,2) NULL");
@@ -339,6 +339,23 @@ async function runMigrations() {
       PRIMARY KEY (category, filename)
     )`);
   }
+
+  if (db.isMysql) {
+    const materialCol = await db.query(
+      `SELECT COLUMN_DEFAULT FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'frame_material'`
+    );
+    const currentDefault = String(materialCol[0]?.COLUMN_DEFAULT || "")
+      .replace(/^'+|'+$/g, "")
+      .trim()
+      .toLowerCase();
+    if (currentDefault === "acetate") {
+      await db.execute("ALTER TABLE products MODIFY COLUMN frame_material VARCHAR(64) DEFAULT ''");
+    }
+  }
+  await db.execute(
+    "UPDATE products SET frame_material = '' WHERE LOWER(TRIM(COALESCE(frame_material, ''))) = 'acetate'"
+  );
 
   console.log("[DB] Migrations verified");
 }

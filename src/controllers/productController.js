@@ -2,6 +2,7 @@ const db = require("../db");
 const { cleanupReqFiles, deleteProductImages, parseImageField } = require("../middleware/upload");
 const { productCache } = require("../utils/cache");
 const mediaStore = require("../services/mediaStore");
+const { normalizeFrameMaterial } = require("../schemas/validation");
 
 function formatProduct(row) {
   return {
@@ -15,7 +16,7 @@ function formatProduct(row) {
     category: row.category || "eyeglasses",
     shape: row.shape || "wayfarer",
     gender: row.gender || "unisex",
-    frame_material: row.frame_material || "Acetate",
+    frame_material: normalizeFrameMaterial(row.frame_material),
     frame_size: row.frame_size || "Medium",
     stock: row.stock ?? 25,
     gst_rate:

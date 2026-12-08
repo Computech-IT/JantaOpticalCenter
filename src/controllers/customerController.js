@@ -4,6 +4,7 @@ const db = require("../db");
 const env = require("../config/env");
 const { extractCustomerToken } = require("../middleware/customerAuth");
 const sessionStore = require("../services/sessionStore");
+const { normalizeFrameMaterial } = require("../schemas/validation");
 
 const DUMMY_BCRYPT_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8lM7A8e2t3p8sR6m5eF0g2y1z9K8xS";
 
@@ -265,7 +266,7 @@ async function listWishlist(req, res, next) {
         name: p.name,
         price: Number(p.price),
         shape: p.shape || "wayfarer",
-        frame_material: p.frame_material || "Acetate",
+        frame_material: normalizeFrameMaterial(p.frame_material),
         images: parseImageField(p.img),
       }))
     );
