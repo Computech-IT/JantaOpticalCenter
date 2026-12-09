@@ -357,6 +357,21 @@ async function runMigrations() {
     "UPDATE products SET frame_material = '' WHERE LOWER(TRIM(COALESCE(frame_material, ''))) = 'acetate'"
   );
 
+  await ensureColumn("products", "erp_variant_id", "VARCHAR(64)");
+  await ensureIndex("products", "idx_products_erp_variant_id", "erp_variant_id");
+
+  if (db.isMysql) {
+    await db.execute(`CREATE TABLE IF NOT EXISTS erp_sync_inbox (
+      idempotency_key VARCHAR(160) PRIMARY KEY,
+      created_at TEXT
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  } else {
+    await db.execute(`CREATE TABLE IF NOT EXISTS erp_sync_inbox (
+      idempotency_key TEXT PRIMARY KEY,
+      created_at TEXT
+    )`);
+  }
+
   console.log("[DB] Migrations verified");
 }
 

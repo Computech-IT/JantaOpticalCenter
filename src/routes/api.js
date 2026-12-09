@@ -170,4 +170,8 @@ router.put(
 );
 router.delete("/admin/products/:id", verifyToken, productCtrl.deleteProduct);
 
+// Offline ERP Companion Sync API (HMAC-SHA256 authenticated)
+const erpSyncRoutes = require("./erpSyncRoutes");
+router.use("/erp-sync/v1", erpSyncRoutes);
+
 module.exports = router;
